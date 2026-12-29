@@ -14,12 +14,13 @@ vectors and text only uses characters the font has, e.g. ► ◄ ▲ ▼ ● ○
 import colorsys
 import math
 import random
+import zlib
 
 import pygame
 
-from game.constants import (DARK_BG, LANE_COLORS, MODE_EASY, MODE_HARD, MODE_TESTING,
+from game.constants import (DARK_BG, LANE_COLORS, LEFT, MODE_EASY, MODE_HARD, MODE_TESTING,
                             NEON_CYAN, NEON_GREEN, NEON_ORANGE, NEON_PINK, NEON_RED,
-                            NEON_YELLOW)
+                            NEON_YELLOW, RIGHT)
 from game.fonts import sys_font
 
 # ── Colour tokens ─────────────────────────────────────────────────
@@ -32,14 +33,30 @@ EDGE_HI    = (82, 82, 124)     # hovered border
 KEYCAP     = (26, 26, 46)
 TRACK      = (22, 22, 42)      # empty part of bars and sliders
 
-MODES      = [MODE_HARD, MODE_EASY, MODE_TESTING]
-MODE_COLOR = {MODE_HARD: NEON_RED, MODE_EASY: NEON_GREEN, MODE_TESTING: NEON_ORANGE}
-MODE_NAME  = {MODE_HARD: "HARD", MODE_EASY: "EASY", MODE_TESTING: "AUTOPLAY"}
+# In the order a song is learned: watch it, practise it, perform it
+MODES      = [MODE_TESTING, MODE_EASY, MODE_HARD]
+MODE_COLOR = {MODE_TESTING: NEON_ORANGE, MODE_EASY: (70, 200, 255), MODE_HARD: NEON_PINK}
+MODE_NAME  = {MODE_TESTING: "WATCH", MODE_EASY: "LEARN", MODE_HARD: "PERFORM"}
 MODE_DESC  = {
-    MODE_HARD:    "The song keeps going. Missed notes break your combo.",
+    MODE_TESTING: "The song plays by itself. Watch and listen, not scored.",
     MODE_EASY:    "The song waits until you play the right notes.",
-    MODE_TESTING: "Notes play by themselves. Watch and listen, not scored.",
+    MODE_HARD:    "The song keeps going. Hit the notes in time.",
 }
+
+HANDS     = [None, RIGHT, LEFT]
+HAND_NAME = {None: "BOTH HANDS", RIGHT: "RIGHT HAND", LEFT: "LEFT HAND"}
+HAND_TINT = {RIGHT: (36, 214, 255), LEFT: (255, 84, 178)}       # the colour of its notes
+
+# Each song has one of these as the colours of its stage and its cover: (main, second)
+STAGES = [((0, 150, 255), (120, 40, 255)), ((150, 60, 255), (255, 40, 160)),
+          ((0, 200, 170), (0, 90, 255)), ((255, 60, 130), (120, 30, 220)),
+          ((255, 130, 40), (220, 20, 110)), ((40, 210, 110), (0, 140, 200)),
+          ((90, 100, 255), (0, 200, 230))]
+
+
+def stage_for(title):
+    """The stage colours of a song (by its key, so they never change)."""
+    return STAGES[zlib.crc32(title.encode("utf-8")) % len(STAGES)]
 
 JUDGE_COLOR = {"PERFECT": NEON_CYAN, "GREAT": NEON_GREEN, "GOOD": NEON_YELLOW,
                "MISS": NEON_RED}
@@ -691,6 +708,28 @@ def icon_check(surf, rect, color, w=2):
     r = pygame.Rect(rect)
     pygame.draw.lines(surf, color, False, [(r.x, r.y + int(r.h * .55)),
                                            (r.x + int(r.w * .38), r.bottom - 1), (r.right, r.y)], w)
+
+
+def icon_search(surf, rect, color, w=2):
+    """A magnifying glass."""
+    r = pygame.Rect(rect)
+    rad = max(3, int(r.w * 0.38))
+    pygame.draw.circle(surf, color, (r.x + rad, r.y + rad), rad, w)
+    d = int(rad * 1.7)
+    pygame.draw.line(surf, color, (r.x + d, r.y + d), (r.right - 1, r.bottom - 1), w)
+
+
+def icon_cross(surf, rect, color, w=2):
+    r = pygame.Rect(rect)
+    pygame.draw.line(surf, color, r.topleft, (r.right - 1, r.bottom - 1), w)
+    pygame.draw.line(surf, color, (r.right - 1, r.y), (r.x, r.bottom - 1), w)
+
+
+def icon_star(surf, center, rad, color):
+    pts = [(center[0] + (rad if i % 2 == 0 else rad * 0.45) * math.sin(i * math.pi / 5),
+            center[1] - (rad if i % 2 == 0 else rad * 0.45) * math.cos(i * math.pi / 5))
+           for i in range(10)]
+    pygame.draw.polygon(surf, color, pts)
 
 
 def icon_download(surf, rect, color, w=2):

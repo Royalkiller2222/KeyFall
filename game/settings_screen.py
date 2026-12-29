@@ -1,17 +1,18 @@
 """
 KeyFall - settings screen.
 
-Two panels, drawn with the shared kit in game.ui:
-  left   VOLUME sliders, and the INSTRUMENT that plays the notes (soundfont, synth, MIDI out)
-  right  the DEFAULT MODE, the HIGHWAY PERSPECTIVE, the keys you use during a song, and
-         UPDATES (CHECK FOR UPDATES asks GitHub for a newer KeyFall; see game.update_check)
+Three pages, each with two panels, drawn with the shared kit in game.ui:
+  SOUND    VOLUME sliders, and the INSTRUMENT that plays the notes (soundfont, synth, MIDI out)
+  GAME     the DEFAULT MODE, HIT SOUNDS and the MIDI KEYBOARD; the KEYS you use during a song, and
+           UPDATES (CHECK FOR UPDATES asks GitHub for a newer KeyFall; see game.update_check)
+  HIGHWAY  a live preview, with note speed, perspective, colours, letters and effects
 
 Volumes are heard live while you change them; everything is kept only when you SAVE (ENTER).
 BACK / ESC leaves without saving and puts the volumes back the way they were.
 
 Mouse: click, drag the sliders, scroll an open list (or the slider under the pointer).
-Keys:  up/down pick a row, left/right change it, SPACE opens a list or presses a button,
-       ENTER saves, ESC goes back (or closes an open list).
+Keys:  TAB turns the page, up/down pick a row, left/right change it, SPACE opens a list or
+       presses a button, ENTER saves, ESC goes back (or closes an open list).
 """
 
 from typing import Optional
@@ -19,8 +20,12 @@ from typing import Optional
 import pygame
 
 from game import ui
-from game.constants import (MODE_TESTING, NEON_CYAN, NEON_GREEN, NEON_ORANGE, NEON_PINK,
-                            NEON_PURPLE, NEON_YELLOW)
+from game.audio import match_port
+from game.constants import (DEFAULT_MODE, LEFT, MODE_TESTING, NEON_CYAN, NEON_GREEN, NEON_ORANGE,
+                            NEON_PINK, NEON_PURPLE, NEON_YELLOW, NOTE_LOOKAHEAD_SECS, RIGHT)
+from game.gameplay import GameplayEngine
+from game.midi_handler import MidiInputHandler, MidiNote, SongData
+from game.renderer import BLACK_SEMITONES as BLACK, HighwayRenderer, LETTERS
 
 ENGINES = ["soundfont", "synth", "midi_out"]
 ENGINE_LABEL = {"soundfont": "SOUNDFONT", "synth": "SYNTH", "midi_out": "MIDI OUT"}
@@ -31,8 +36,25 @@ ENGINE_DESC = {
 }
 # How much the highway narrows toward the top (the renderer's vanish_frac)
 PERSPECTIVES = [(0.0, "FLAT"), (0.33, "SHALLOW"), (0.67, "DEEP")]
-# The computer keys that play a song's notes, lowest first (app.PLAY_KEYS)
-PLAY_KEYS = tuple("ASDFGHJKLQWERT")
+# (saved value, label, description)
+HIT_SOUNDS = [(False, "OFF", "You hear only the piano (and a thud for a missed note)."),
+              (True, "ON", "A short ping for every note you hit, on top of the piano.")]
+OCTAVES = [(False, "EXACT KEYS", "Notes count only on the very key they fall on."),
+           (True, "ANY OCTAVE", "The same key in any octave counts. Good for small keyboards.")]
+NOTE_COLORS = [("hands", "BY HAND", "Right hand cyan, left hand pink. Black keys a shade darker."),
+               ("pitch", "RAINBOW", "Every note of the scale has its own colour."),
+               ("classic", "CLASSIC", "White notes for white keys, grey ones for black keys.")]
+NOTE_LABELS = [("keys", "ON THE PIANO", "Letters stay on the piano keys. The notes fall without them."),
+               ("notes", "ON THE NOTES", "The falling notes carry their letter or name, too."),
+               ("off", "OFF", "No computer-key letters at all.")]
+EFFECTS = [("full", "FULL", "Beams, rings, flames and fireworks."),
+           ("low", "SIMPLE", "Fewer lights. Calmer, and easier on slow computers.")]
+FALL_MIN, FALL_MAX = 0.5, 2.5            # NOTE SPEED: how fast notes fall, 1 = as always
+
+
+def _fall(v):
+    """The NOTE SPEED slider's position -> how fast notes fall."""
+    return FALL_MIN + v * (FALL_MAX - FALL_MIN)
 
 
 def _clamp(v, lo, hi):
@@ -339,13 +361,18 @@ class Action:
 
 # ── Settings screen ───────────────────────────────────────────────
 class SettingsScreen:
-    def __init__(self, screen, audio_manager, save_data, renderer=None, updates=None):
+    TABS = ["SOUND", "GAME", "HIGHWAY"]
+
+    def __init__(self, screen, audio_manager, save_data, renderer=None, updates=None, midi=None):
         self.screen, self.audio, self.save_data = screen, audio_manager, save_data
         self.renderer = renderer          # given when opened from the pause menu
         self.updates = updates            # the app's UpdateChecker (no UPDATES section if None)
+        self.midi = midi                  # the app's MidiInputHandler
+        self.tab = 0
         self._tick = 0.0
         self._flash = 0.0                 # time left on the SAVED badge
         self._lay_key = None
+        self._preview = None              # the small highway on the HIGHWAY tab
         self._mouse = pygame.mouse.get_pos() if pygame.mouse.get_focused() else None
         self._build()
 
@@ -382,7 +409,6 @@ class SettingsScreen:
         files = self._sf2_cats.get(cats[ci]) or ["(none)"]
         self.sf2_file_sel = SelectBox("Instrument", files, files.index(fname) if fname in files
                                       else 0, NEON_YELLOW, _sf2_name)
-        self.sf2_sel = self.sf2_file_sel             # older name
         self._sf2_cat_shown = cats[ci]
 
         # MIDI out
@@ -392,45 +418,82 @@ class SettingsScreen:
                 refresh()
             except Exception:
                 pass
-        ports = ["(none)"] + list(getattr(a, "available_out_ports", None) or [])
+        ports = ["(none)"] + list(a.available_out_ports or [])
         none_label = "No devices found" if len(ports) == 1 else "Auto (first device)"
         port = st.get("midi_out_port", "(none)")
-        self.port_sel = SelectBox("Output device", ports, ports.index(port) if port in ports else 0,
-                                  NEON_PINK, lambda p: none_label if p == "(none)" else p)
-        self.vel_sl = Slider("Velocity sent", st.get("midi_out_velocity", 100) / 127.0, NEON_PINK,
+        port = match_port(port, ports) or port         # (its running number may have changed)
+        if port not in ports:             # unplugged right now: it stays the chosen one
+            ports.append(port)
+        self.port_sel = SelectBox("Output device", ports, ports.index(port), NEON_PINK,
+                                  lambda p: none_label if p == "(none)" else
+                                  p if p in a.available_out_ports else f"{p} (not connected)")
+        self.vel_sl = Slider("Velocity sent", st.get("midi_out_velocity", 0) / 127.0, NEON_PINK,
                              _vel_text)
         self.btn_test = Action("TEST SOUND", NEON_CYAN, ui.icon_note)
 
-        gm = st.get("default_game_mode", MODE_TESTING)
+        def choice(key, default, table, colors=None):
+            """A Segmented from a table of (value, label, description)."""
+            vals = [v for v, _, _ in table]
+            cur = st.get(key, default)
+            return Segmented(vals, vals.index(cur) if cur in vals else vals.index(default),
+                             [lab for _, lab, _ in table], colors or [NEON_CYAN] * len(vals))
+
+        gm = st.get("default_game_mode", DEFAULT_MODE)
         self.gm_seg = Segmented(ui.MODES, ui.MODES.index(gm) if gm in ui.MODES
-                                else ui.MODES.index(MODE_TESTING),
+                                else ui.MODES.index(DEFAULT_MODE),
                                 [ui.mode_name(m) for m in ui.MODES],
                                 [ui.mode_color(m) for m in ui.MODES])
+        self.ping_seg = choice("hit_sounds", False, HIT_SOUNDS)
+        self.oct_seg = choice("any_octave", False, OCTAVES)
+        plain = MidiInputHandler.plain            # (names without Windows' running number)
+        wanted = plain(st.get("midi_in_port", ""))
+        inputs = [""] + sorted({plain(p) for p in (self.midi.available_ports if self.midi else [])}
+                               | ({wanted} if wanted else set()))
+        self.in_sel = SelectBox("Keyboard", inputs, inputs.index(wanted), NEON_CYAN, self._input_name)
         vf = st.get("vanish_frac", 0.67)
         vals = [v for v, _ in PERSPECTIVES]
         self.vp_seg = Segmented(vals, min(range(len(vals)), key=lambda i: abs(vals[i] - vf)),
                                 [lab for _, lab in PERSPECTIVES], [NEON_CYAN] * len(vals))
+        self.color_seg = choice("note_colors", "hands", NOTE_COLORS)
+        self.label_seg = choice("note_labels", "keys", NOTE_LABELS)
+        self.fx_seg = choice("effects", "full", EFFECTS)
+        self.fall_sl = Slider("Note speed", (NOTE_LOOKAHEAD_SECS / st.get("lookahead", NOTE_LOOKAHEAD_SECS)
+                                             - FALL_MIN) / (FALL_MAX - FALL_MIN),
+                              NEON_GREEN, lambda v: f"×{_fall(v):.1f}")
 
         self.btn_update = Action("CHECK FOR UPDATES", NEON_CYAN, ui.icon_refresh)
         self.btn_back = Action("BACK", NEON_CYAN)
         self.btn_save = Action("SAVE", NEON_GREEN, ui.icon_check)
-        self._focus = self.sl_master
+        self._focus = self._rows()[0]
         self._mode_at_open = gm
         self._clean = self._values()
         self._lay_key = None
         self._layout()
 
+    def _input_name(self, port):
+        if port:
+            here = self.midi and port in [self.midi.plain(p) for p in self.midi.available_ports]
+            return port if here else f"{port} (not connected)"
+        using = self.midi.selected_port if self.midi and not self.midi.wanted else None
+        return f"Auto: {using}" if using else "Auto (any keyboard you plug in)"
+
     def _rows(self):
-        """The controls in keyboard order (the instrument rows depend on the engine)."""
-        rows = [*self.sliders, self.engine_seg]
-        eng = self.engine_seg.value
-        if eng == "soundfont":
-            rows += [self.sf2_cat_sel, self.sf2_file_sel]
-        elif eng == "midi_out":
-            rows += [self.port_sel, self.vel_sl]
-        rows += [self.btn_test, self.gm_seg, self.vp_seg]
-        if self.updates is not None:
-            rows.append(self.btn_update)
+        """The controls of the open tab in keyboard order (the instrument rows depend on the
+        engine)."""
+        if self.TABS[self.tab] == "SOUND":
+            rows = [*self.sliders, self.engine_seg]
+            eng = self.engine_seg.value
+            if eng == "soundfont":
+                rows += [self.sf2_cat_sel, self.sf2_file_sel]
+            elif eng == "midi_out":
+                rows += [self.port_sel, self.vel_sl]
+            rows.append(self.btn_test)
+        elif self.TABS[self.tab] == "GAME":
+            rows = [self.gm_seg, self.ping_seg, self.oct_seg, self.in_sel]
+            if self.updates is not None:
+                rows.append(self.btn_update)
+        else:
+            rows = [self.fall_sl, self.vp_seg, self.color_seg, self.label_seg, self.fx_seg]
         return rows + [self.btn_back, self.btn_save]
 
     def _boxes(self):
@@ -440,13 +503,21 @@ class SettingsScreen:
         return [self.port_sel] if eng == "midi_out" else []
 
     def _open_box(self):
-        for b in (self.sf2_cat_sel, self.sf2_file_sel, self.port_sel):
+        for b in (self.sf2_cat_sel, self.sf2_file_sel, self.port_sel, self.in_sel):
             if b._open:
                 return b
         return None
 
     def _all_sliders(self):
-        return (*self.sliders, self.vel_sl)
+        return (*self.sliders, self.vel_sl, self.fall_sl)
+
+    def show_tab(self, i):
+        i %= len(self.TABS)
+        if i != self.tab:
+            self.tab = i
+            self._focus = self._rows()[0]
+            self._layout()
+            self._sfx("click")
 
     # ── values ────────────────────────────────────────────────────
     def _sf2_entry(self):
@@ -465,10 +536,17 @@ class SettingsScreen:
             "sfx_enabled":       bool(self.sfx_switch.value),
             "note_sound_mode":   self.engine_seg.value,
             "midi_out_port":     self.port_sel.value,
-            "default_game_mode": self.gm_seg.value,
             "midi_out_velocity": int(round(self.vel_sl.value * 127)),
-            "vanish_frac":       self.vp_seg.value,
             "sf2_file":          self._sf2_entry(),
+            "default_game_mode": self.gm_seg.value,
+            "hit_sounds":        self.ping_seg.value,
+            "any_octave":        self.oct_seg.value,
+            "midi_in_port":      self.in_sel.value,
+            "vanish_frac":       self.vp_seg.value,
+            "lookahead":         round(NOTE_LOOKAHEAD_SECS / _fall(self.fall_sl.value), 3),
+            "note_colors":       self.color_seg.value,
+            "note_labels":       self.label_seg.value,
+            "effects":           self.fx_seg.value,
         }
 
     def _dirty(self):
@@ -479,7 +557,7 @@ class SettingsScreen:
         """True once a new default mode has been saved here (the app then switches to it;
         otherwise the mode the player last picked stays)."""
         return self.save_data.get("settings", {}).get("default_game_mode",
-                                                      MODE_TESTING) != self._mode_at_open
+                                                      DEFAULT_MODE) != self._mode_at_open
 
     def _live(self):
         """Volumes are heard right away, and the instrument list follows the category."""
@@ -519,7 +597,10 @@ class SettingsScreen:
         # Reloads the soundfont (and re-renders the menu music) only if the soundfont changed
         self.audio.apply_settings(settings)
         if self.renderer:                       # opened from the pause menu: applies right away
-            self.renderer._vanish_frac = settings.get("vanish_frac", 0.67)
+            self.renderer.apply_settings(settings)
+        if self.midi and self.midi.wanted != settings["midi_in_port"]:
+            self.midi.wanted = settings["midi_in_port"]
+            self.midi.connect()
         from game.save_system import save_game
         save_game(self.save_data)
         self._sf2_saved = settings["sf2_file"]
@@ -548,7 +629,7 @@ class SettingsScreen:
         elif et == pygame.MOUSEWHEEL:
             self._on_wheel(event.y)
         elif et == pygame.KEYDOWN:
-            result = self._on_key(event.key)
+            result = self._on_key(event)
         if result != "back":
             self._live()
         return result
@@ -587,7 +668,11 @@ class SettingsScreen:
             if i is not None:
                 self._pick(box, i)
             return None
-        if self.sfx_switch.press(pos):
+        for i, r in enumerate(self._tab_rects):
+            if r.collidepoint(pos):
+                self.show_tab(i)
+                return None
+        if self.TABS[self.tab] == "SOUND" and self.sfx_switch.press(pos):
             self._focus = self.sl_sfx
             self._changed()
             return None
@@ -634,7 +719,8 @@ class SettingsScreen:
                     self._changed("hover")
                 return
 
-    def _on_key(self, key):
+    def _on_key(self, event):
+        key = event.key
         box = self._open_box()
         if box:
             if key == pygame.K_UP:
@@ -650,6 +736,9 @@ class SettingsScreen:
             return None
         if key == pygame.K_ESCAPE:
             return self._back()
+        if key == pygame.K_TAB:
+            self.show_tab(self.tab + (-1 if event.mod & pygame.KMOD_SHIFT else 1))
+            return None
         rows = self._rows()
         f = self._focus if self._focus in rows else rows[0]
         if key in (pygame.K_UP, pygame.K_DOWN):
@@ -727,12 +816,13 @@ class SettingsScreen:
 
     def update(self, dt):
         self._tick += dt
+        self._dt = dt
         self._flash = max(0.0, self._flash - dt)
 
     # ── layout ────────────────────────────────────────────────────
     def _layout(self):
         W, H = self.screen.get_size()
-        key = (W, H, self.engine_seg.value)
+        key = (W, H, self.engine_seg.value, self.tab)
         if key == self._lay_key:
             return
         self._lay_key = key
@@ -745,87 +835,119 @@ class SettingsScreen:
         pw = (W - 3 * m) // 2
         L = self.p_left = pygame.Rect(m, top, pw, max(40, bottom - top))
         R = self.p_right = pygame.Rect(2 * m + pw, top, W - 3 * m - pw, L.h)
-        pad = int(22 * s)
+        pad = self._padding = int(22 * s)
         small = max(9, int(13 * s))
-        sec_h = ui.font(small, True).get_height()
-        desc_h = ui.font(small).get_height()
-        lab_h = desc_h + int(5 * s)
-        seg_h, box_h, row_h, row_gap = int(34 * s), int(36 * s), int(44 * s), int(10 * s)
-        bounds = (self.head_h + 4, foot.y - 4)
-        pos = self._pos = {}
+        self._sec_h = ui.font(small, True).get_height()
+        self._desc_h = ui.font(small).get_height()
+        self._bounds = (self.head_h + 4, foot.y - 4)
+        self._pos = {}
 
-        # Left: VOLUME, INSTRUMENT
-        x, w, y = L.x + pad, L.w - 2 * pad, L.y + pad
-        pos["volume"] = (x, y, w)
-        y += sec_h + int(12 * s)
-        for sl in self.sliders:
-            sl.place(pygame.Rect(x, y, w, row_h), s)
-            y += row_h + row_gap
-        vpx = max(10, int(15 * s))
-        sw = self.sfx_switch.rect = pygame.Rect(0, 0, int(50 * s), int(22 * s))
-        sw.midright = (x + w - ui.text_w("100%", vpx, True) - int(14 * s),
-                       self.sl_sfx.row.y + ui.font(vpx).get_height() // 2)
-        y += int(10 * s)
-        pos["instrument"] = (x, y, w)
-        y += sec_h + int(12 * s)
-        self.engine_seg.place(pygame.Rect(x, y, w, seg_h), s)
-        y += seg_h + int(8 * s)
-        pos["engine_desc"] = (x, y, w)
-        y += desc_h + int(16 * s)
-        eng = self.engine_seg.value
-        if eng == "soundfont":
-            cw, g = int(w * 0.4), int(12 * s)
-            self.sf2_cat_sel.place(pygame.Rect(x, y + lab_h, cw, box_h), lab_h, s, bounds)
-            self.sf2_file_sel.place(pygame.Rect(x + cw + g, y + lab_h, w - cw - g, box_h),
-                                    lab_h, s, bounds)
-            y += lab_h + box_h + int(16 * s)
-        elif eng == "midi_out":
-            self.port_sel.place(pygame.Rect(x, y + lab_h, w, box_h), lab_h, s, bounds)
-            y += lab_h + box_h + int(12 * s)
-            self.vel_sl.place(pygame.Rect(x, y, w, row_h), s)
-            y += row_h + int(14 * s)
-        bpx = max(9, int(13 * s))
-        bh = int(32 * s)
-        bw = ui.text_w(self.btn_test.label, bpx, True) + int(bpx * 1.4) + int(32 * s)
-        self.btn_test.place(pygame.Rect(x + w - bw, y, bw, bh))
-        pos["status"] = pygame.Rect(x, y, w - bw - int(12 * s), bh)
+        # The tabs, next to the title
+        x = m + ui.text_w("SETTINGS", int(30 * s), True) + int(26 * s)
+        tw, th = int(118 * s), max(24, int(36 * s))
+        self._tab_rects = [pygame.Rect(x + i * (tw + int(8 * s)), self.head_h // 2 + int(2 * s) - th // 2,
+                                       tw, th) for i in range(len(self.TABS))]
 
-        # Right: DEFAULT MODE, HIGHWAY PERSPECTIVE, KEYS, then BACK / SAVE at the bottom
-        x, w, y = R.x + pad, R.w - 2 * pad, R.y + pad
-        pos["mode"] = (x, y, w)
-        y += sec_h + int(12 * s)
-        self.gm_seg.place(pygame.Rect(x, y, w, seg_h), s)
-        y += seg_h + int(8 * s)
-        pos["mode_desc"] = (x, y, w)
-        y += desc_h + int(22 * s)
-        pos["highway"] = (x, y, w)
-        y += sec_h + int(12 * s)
-        self.vp_seg.place(pygame.Rect(x, y, w, int(80 * s)), s)
-        y += int(80 * s) + int(8 * s)
-        pos["highway_desc"] = (x, y, w)
-        y += desc_h + int(22 * s)
-        pos["keys"] = (x, y, w)
-        # (KEYS is a heading, two rows of keycaps and a line of text: see _draw_right)
-        cap_h = ui.hints_surface([("ESC", "Pause")], s).get_height()
-        y += sec_h + int(12 * s) + cap_h + int(8 * s) + cap_h + int(6 * s) + desc_h
+        # BACK and SAVE stay in the same place on every tab
+        x, w = R.x + pad, R.w - 2 * pad
         bh, g = int(44 * s), int(12 * s)
         by = R.bottom - pad - bh
         half = (w - g) // 2
         self.btn_back.place(pygame.Rect(x, by, half, bh))
         self.btn_save.place(pygame.Rect(x + half + g, by, w - half - g, bh))
-        pos["note"] = (x, by - int(10 * s), w)
-        # UPDATES under KEYS: a heading, the status and CHECK FOR UPDATES, a line of text.
-        # (A short window moves it up rather than into the note above BACK / SAVE.)
+        self._pos["note"] = (x, by - int(10 * s), w)
+        room = by - int(10 * s) - self._desc_h - int(8 * s)       # the right panel ends here
+
+        left = (L.x + pad, L.y + pad, L.w - 2 * pad)
+        right = (R.x + pad, R.y + pad, R.w - 2 * pad)
+        getattr(self, "_layout_" + self.TABS[self.tab].lower())(left, right, room)
+
+    def _place_choice(self, key, seg, x, y, w, h=None, gap=22):
+        """Heading, options and a line of description. Returns the y below them."""
+        s = self._s
+        self._pos[key] = (x, y, w)
+        y += self._sec_h + int(12 * s)
+        h = h or int(34 * s)
+        seg.place(pygame.Rect(x, y, w, h), s)
+        y += h + int(8 * s)
+        self._pos[key + "_desc"] = (x, y, w)
+        return y + self._desc_h + int(gap * s)
+
+    def _layout_sound(self, left, right, room):
+        s, pos = self._s, self._pos
+        x, y, w = left
+        pos["volume"] = left
+        y += self._sec_h + int(16 * s)
+        for sl in self.sliders:
+            sl.place(pygame.Rect(x, y, w, int(44 * s)), s)
+            y += int(62 * s)
+        vpx = max(10, int(15 * s))
+        sw = self.sfx_switch.rect = pygame.Rect(0, 0, int(50 * s), int(22 * s))
+        sw.midright = (x + w - ui.text_w("100%", vpx, True) - int(14 * s),
+                       self.sl_sfx.row.y + ui.font(vpx).get_height() // 2)
+
+        x, y, w = right
+        y = self._place_choice("instrument", self.engine_seg, x, y, w, gap=18)
+        lab_h, box_h = self._desc_h + int(5 * s), int(36 * s)
+        eng = self.engine_seg.value
+        if eng == "soundfont":
+            cw, g = int(w * 0.4), int(12 * s)
+            self.sf2_cat_sel.place(pygame.Rect(x, y + lab_h, cw, box_h), lab_h, s, self._bounds)
+            self.sf2_file_sel.place(pygame.Rect(x + cw + g, y + lab_h, w - cw - g, box_h), lab_h, s,
+                                    self._bounds)
+            y += lab_h + box_h + int(18 * s)
+        elif eng == "midi_out":
+            self.port_sel.place(pygame.Rect(x, y + lab_h, w, box_h), lab_h, s, self._bounds)
+            y += lab_h + box_h + int(14 * s)
+            self.vel_sl.place(pygame.Rect(x, y, w, int(44 * s)), s)
+            y += int(60 * s)
+        px = max(9, int(13 * s))
+        bh = int(32 * s)
+        bw = ui.text_w(self.btn_test.label, px, True) + int(px * 1.4) + int(32 * s)
+        self.btn_test.place(pygame.Rect(x + w - bw, y, bw, bh))
+        pos["status"] = pygame.Rect(x, y, w - bw - int(12 * s), bh)
+
+    def _layout_game(self, left, right, room):
+        s, pos = self._s, self._pos
+        x, y, w = left
+        y = self._place_choice("mode", self.gm_seg, x, y, w, gap=28)
+        y = self._place_choice("pings", self.ping_seg, x, y, w, gap=28)
+        y = self._place_choice("midi", self.oct_seg, x, y, w, gap=16)
+        lab_h = self._desc_h + int(5 * s)
+        self.in_sel.place(pygame.Rect(x, y + lab_h, w, int(36 * s)), lab_h, s, self._bounds)
+
+        x, y, w = right
+        pos["keys"] = right
+        # UPDATES sits above BACK / SAVE: a heading, the status and its button, a line of text
         ubh = int(32 * s)
-        block = sec_h + int(12 * s) + ubh + int(8 * s) + desc_h
-        y = min(y + int(22 * s), by - int(10 * s) - desc_h - int(14 * s) - block)
+        y = room - int(12 * s) - (self._sec_h + int(12 * s) + ubh + int(8 * s) + self._desc_h)
         pos["updates"] = (x, y, w)
-        y += sec_h + int(12 * s)
-        bpx = max(9, int(13 * s))
-        bw = ui.text_w(self.btn_update.label, bpx, True) + int(bpx * 1.4) + int(32 * s)
+        y += self._sec_h + int(12 * s)
+        px = max(9, int(13 * s))
+        bw = ui.text_w(self.btn_update.label, px, True) + int(px * 1.4) + int(32 * s)
         self.btn_update.place(pygame.Rect(x + w - bw, y, bw, ubh))
         pos["upd_status"] = pygame.Rect(x, y, w - bw - int(12 * s), ubh)
         pos["upd_line"] = (x, y + ubh + int(8 * s), w)
+
+    def _layout_highway(self, left, right, room):
+        s, pos = self._s, self._pos
+        x, y, w = left
+        pos["preview_head"] = left
+        y += self._sec_h + int(12 * s)
+        slide = int(44 * s) + int(12 * s) + self._desc_h
+        bottom = self.p_left.bottom - self._padding - slide - int(18 * s)
+        pos["preview"] = pygame.Rect(x, y, w, max(40, bottom - y))
+        y = bottom + int(18 * s)
+        self.fall_sl.place(pygame.Rect(x, y, w, int(44 * s)), s)
+        pos["fall_desc"] = (x, y + int(56 * s), w)
+
+        x, y, w = right
+        full = 4 * (self._sec_h + self._desc_h + int(20 * s)) + 3 * int(34 * s) + int(72 * s)
+        gap = max(6, min(22, (room - y - full) / 3 / s))      # the four groups share the room
+        y = self._place_choice("highway", self.vp_seg, x, y, w, int(72 * s), gap)
+        y = self._place_choice("colors", self.color_seg, x, y, w, gap=gap)
+        y = self._place_choice("labels", self.label_seg, x, y, w, gap=gap)
+        self._place_choice("effects", self.fx_seg, x, y, w)
 
     # ── drawing ───────────────────────────────────────────────────
     def _hover(self, rect):
@@ -846,8 +968,9 @@ class SettingsScreen:
         focus = self._focus if self._focus in rows else None
         if focus is not None and not isinstance(focus, Action) and box is None:
             self._draw_focus(focus.row)
-        self._draw_left(focus)
-        self._draw_right(focus, dirty)
+        mouse = self._mouse if box is None else None
+        getattr(self, "_draw_" + self.TABS[self.tab].lower())(focus, mouse)
+        self._draw_buttons(focus, dirty)
         if box:
             box.draw_list(surf, s)              # last, so nothing covers the open list
         ui.footer(surf, s, self._hints(dirty))
@@ -856,18 +979,22 @@ class SettingsScreen:
         surf, s, W = self.screen, self._s, self._W
         m = int(24 * s)
         cy = self.head_h // 2 + int(2 * s)
-        tr = ui.draw_text(surf, "SETTINGS", int(30 * s), NEON_CYAN, (m, cy), bold=True,
-                          anchor="midleft", shadow=True)
-        x = tr.right + int(14 * s)
+        ui.draw_text(surf, "SETTINGS", int(30 * s), NEON_CYAN, (m, cy), bold=True,
+                     anchor="midleft", shadow=True)
+        for i, (r, label) in enumerate(zip(self._tab_rects, self.TABS)):
+            ui.segment(surf, r, label, NEON_CYAN, s, selected=i == self.tab, hovered=self._hover(r),
+                       px=max(10, int(15 * s)), idle_text=ui.TEXT_MUTED)
+        x = self._tab_rects[-1].right + int(18 * s)
         if dirty:
-            ui.pill(surf, "UNSAVED CHANGES", NEON_ORANGE, (x, cy), s, anchor="midleft", dot=True)
+            x = ui.pill(surf, "UNSAVED CHANGES", NEON_ORANGE, (x, cy), s, anchor="midleft",
+                        dot=True).right
         elif self._flash > 0:
-            ui.pill(surf, "SAVED", NEON_GREEN, (x, cy), s, anchor="midleft", dot=True)
+            x = ui.pill(surf, "SAVED", NEON_GREEN, (x, cy), s, anchor="midleft", dot=True).right
         status = getattr(self.audio, "music_loading_status", "")
         if status:                              # e.g. the menu music re-rendering after a save
             px = max(9, int(13 * s))
-            r = ui.draw_text(surf, status.replace("...", "…"), px, NEON_CYAN, (W - m, cy),
-                             anchor="midright")
+            txt = ui.fit(status.replace("...", "…"), px, max(40, W - m - x - int(40 * s)))
+            r = ui.draw_text(surf, txt, px, NEON_CYAN, (W - m, cy), anchor="midright")
             ui.spinner(surf, (r.x - int(12 * s), cy), max(4, int(6 * s)), NEON_CYAN, self._tick)
         pygame.draw.line(surf, ui.EDGE, (m, self.head_h - 1), (W - m, self.head_h - 1))
 
@@ -881,89 +1008,101 @@ class SettingsScreen:
                          (r.x + max(3, int(5 * s)), r.y + int(9 * s), bw, r.h - int(18 * s)),
                          border_radius=bw)
 
-    def _draw_left(self, focus):
+    def _line(self, key, text, color=ui.TEXT_MUTED):
+        px = max(9, int(13 * self._s))
+        x, y, w = self._pos[key]
+        ui.draw_text(self.screen, ui.fit(text, px, w), px, color, (x, y))
+
+    def _draw_choice(self, key, title, seg, mouse, text, right=None):
+        ui.section(self.screen, title, *self._pos[key], self._s, right=right)
+        seg.draw(self.screen, self._s, mouse)
+        self._line(key + "_desc", text)
+
+    def _status(self, rect, kind, text, color):
+        """A dot (or a spinner while something is loading) and a line of text."""
         surf, s = self.screen, self._s
-        mouse = self._mouse if self._open_box() is None else None
         px = max(9, int(13 * s))
-        x, y, w = self._pos["volume"]
-        ui.section(surf, "VOLUME", x, y, w, s, right="heard as you change it")
+        isz = max(8, int(12 * s))
+        c = (rect.x + isz // 2, rect.centery)
+        if kind == "spin":
+            ui.spinner(surf, c, isz // 2, color, self._tick)
+        else:
+            ui.status_dot(surf, c, color, s)
+        tx = rect.x + isz + int(8 * s)
+        ui.draw_text(surf, ui.fit(text, px, rect.right - tx), px, color, (tx, rect.centery),
+                     anchor="midleft")
+
+    # SOUND
+    def _draw_sound(self, focus, mouse):
+        surf, s = self.screen, self._s
+        ui.section(surf, "VOLUME", *self._pos["volume"], s, right="heard as you change it")
         self.sl_sfx.enabled = self.sfx_switch.value
         for sl in self.sliders:
             sl.draw(surf, s, focus is sl or sl.dragging)
         self.sfx_switch.draw(surf, s, focus is self.sl_sfx)
 
-        x, y, w = self._pos["instrument"]
-        ui.section(surf, "INSTRUMENT", x, y, w, s, right="what plays the notes")
-        self.engine_seg.draw(surf, s, mouse)
         eng = self.engine_seg.value
-        x, y, w = self._pos["engine_desc"]
-        ui.draw_text(surf, ui.fit(ENGINE_DESC[eng], px, w), px, ui.TEXT_MUTED, (x, y))
+        self._draw_choice("instrument", "INSTRUMENT", self.engine_seg, mouse, ENGINE_DESC[eng],
+                          "what plays the notes")
         for b in self._boxes():
             b.draw(surf, s, focus is b or b._open)
         if eng == "midi_out":
             self.vel_sl.draw(surf, s, focus is self.vel_sl or self.vel_sl.dragging)
-
-        kind, txt, col = self._instrument_status()
-        r = self._pos["status"]
-        isz = max(8, int(12 * s))
-        c = (r.x + isz // 2, r.centery)
-        if kind == "spin":
-            ui.spinner(surf, c, isz // 2, col, self._tick)
-        else:
-            ui.status_dot(surf, c, col, s)
-        tx = r.x + isz + int(8 * s)
-        ui.draw_text(surf, ui.fit(txt, px, r.right - tx), px, col, (tx, r.centery), anchor="midleft")
+        self._status(self._pos["status"], *self._instrument_status())
         b = self.btn_test
         ui.button(surf, b.rect, b.label, s, b.color, selected=focus is b, hovered=self._hover(b.rect),
                   t=self._tick, px=max(9, int(13 * s)), icon=b.icon,
                   idle_text=ui.shade(b.color, 0.85))
 
-    def _draw_right(self, focus, dirty):
-        surf, s, t = self.screen, self._s, self._tick
-        mouse = self._mouse if self._open_box() is None else None
-        px = max(9, int(13 * s))
-        x, y, w = self._pos["mode"]
-        ui.section(surf, "DEFAULT MODE", x, y, w, s, right="the mode KeyFall starts in")
-        self.gm_seg.draw(surf, s, mouse)
-        x, y, w = self._pos["mode_desc"]
-        ui.draw_text(surf, ui.fit(ui.MODE_DESC.get(self.gm_seg.value, ""), px, w), px,
-                     ui.TEXT_MUTED, (x, y))
-
-        x, y, w = self._pos["highway"]
-        ui.section(surf, "HIGHWAY PERSPECTIVE", x, y, w, s)
-        self._draw_perspective(mouse)
-        x, y, w = self._pos["highway_desc"]
-        ui.draw_text(surf, ui.fit("How much the highway narrows toward the top. DEEP is the "
-                                  "original look.", px, w), px, ui.TEXT_MUTED, (x, y))
-
-        x, y, w = self._pos["keys"]
-        y += ui.section(surf, "KEYS", x, y, w, s, right="during a song") + int(12 * s)
-        r = ui.hints(surf, [("ESC", "Pause"), ("F5", "Restart"), ("F10", "End song"),
-                            ("F11", "Fullscreen")], (x, y), s, anchor="topleft",
-                     interactive=False)          # (a list of keys, not buttons)
-        r = ui.hints(surf, [(PLAY_KEYS, "Play notes")], (x, r.bottom + int(8 * s)), s,
-                     anchor="topleft", interactive=False)
-        ui.draw_text(surf, ui.fit("Lowest note first. They work with or without a MIDI keyboard.",
-                                  px, w), px, ui.TEXT_DIM, (x, r.bottom + int(6 * s)))
+    # GAME
+    def _draw_game(self, focus, mouse):
+        self._draw_choice("mode", "DEFAULT MODE", self.gm_seg, mouse,
+                          ui.MODE_DESC.get(self.gm_seg.value, ""), "the mode KeyFall starts in")
+        self._draw_choice("pings", "HIT SOUNDS", self.ping_seg, mouse,
+                          HIT_SOUNDS[self.ping_seg.index][2])
+        on = bool(self.midi and self.midi.selected_port)
+        self._draw_choice("midi", "MIDI KEYBOARD", self.oct_seg, mouse, OCTAVES[self.oct_seg.index][2],
+                          "connected" if on else "none connected")
+        self.in_sel.draw(self.screen, self._s, focus is self.in_sel or self.in_sel._open)
+        self._draw_keys()
         if self.updates is not None:
             self._draw_updates(focus)
 
-        x, yb, w = self._pos["note"]
-        if dirty:
-            txt, col = ("Unsaved changes: SAVE keeps them, BACK throws them away.",
-                        ui.mix(NEON_ORANGE, ui.TEXT_MUTED, 0.35))
-        else:
-            txt, col = ("Volumes change as you drag. Everything else applies when you save.",
-                        ui.TEXT_DIM)
-        ui.draw_text(surf, ui.fit(txt, px, w), px, col, (x + w // 2, yb), anchor="midbottom")
-        bpx = max(10, int(18 * s))
-        b = self.btn_back
-        ui.button(surf, b.rect, b.label, s, b.color, selected=focus is b,
-                  hovered=self._hover(b.rect), t=t, px=bpx, idle_text=ui.shade(b.color, 0.85))
-        b = self.btn_save          # lit up while there is something to save
-        ui.button(surf, b.rect, b.label, s, b.color, selected=focus is b,
-                  hovered=dirty or self._hover(b.rect), t=t, px=bpx, icon=b.icon,
-                  idle_text=ui.shade(b.color, 0.8))
+    def _draw_keys(self):
+        """The computer keys: a small piano for each hand, and what else works in a song."""
+        surf, s = self.screen, self._s
+        x, y, w = self._pos["keys"]
+        px = max(9, int(13 * s))
+        y += ui.section(surf, "KEYS", x, y, w, s, right="without a MIDI keyboard") + int(10 * s)
+        g = int(18 * s)
+        half = (w - g) // 2
+        kh = int(66 * s)
+        for i, hand in enumerate((LEFT, RIGHT)):
+            hx, col = x + i * (half + g), ui.HAND_TINT[hand]
+            ui.draw_text(surf, ui.HAND_NAME[hand], max(9, int(12 * s)), col, (hx, y), bold=True)
+            ky = y + int(18 * s)
+            whites = [pc for pc in range(12) if pc not in BLACK]
+            ww = half / 7
+            for j, pc in enumerate(whites):
+                r = pygame.Rect(int(hx + j * ww), ky, int(ww) - 1, kh)
+                pygame.draw.rect(surf, ui.mix((226, 227, 236), col, 0.18), r, border_radius=3)
+                ui.draw_text(surf, LETTERS[hand][pc], px + 1, (14, 16, 32),
+                             (r.centerx, r.bottom - int(4 * s)), bold=True, anchor="midbottom")
+            for j, pc in ((0, 1), (1, 3), (3, 6), (4, 8), (5, 10)):
+                r = pygame.Rect(0, ky, int(ww * 0.72), int(kh * 0.58))
+                r.centerx = int(hx + (j + 1) * ww)
+                pygame.draw.rect(surf, ui.mix((20, 20, 30), col, 0.12), r, border_radius=3)
+                ui.draw_text(surf, LETTERS[hand][pc], px, (226, 230, 246),
+                             (r.centerx, r.bottom - int(3 * s)), bold=True, anchor="midbottom")
+        y += int(18 * s) + kh + int(8 * s)
+        ui.draw_text(surf, ui.fit("They play in the octave of the song, so every song fits.", px, w),
+                     px, ui.TEXT_MUTED, (x, y))
+        y += self._desc_h + int(10 * s)
+        for row in ([("ESC", "Pause"), ("F5", "Restart"), ("F10", "End song"), ("F11", "Fullscreen")],
+                    [(("←", "→"), "Jump"), (("[", "]"), "Speed"), ("L", "Loop")]):
+            y = ui.hints(surf, row, (x, y), s, anchor="topleft", interactive=False).bottom + int(6 * s)
+        ui.draw_text(surf, ui.fit("Jump, speed and loop work in WATCH and LEARN.", px, w), px,
+                     ui.TEXT_DIM, (x, y))
 
     def _draw_updates(self, focus):
         """UPDATES: what the last check found, CHECK FOR UPDATES (DOWNLOAD once there is a
@@ -976,16 +1115,7 @@ class SettingsScreen:
         kind, txt = u.status()
         col = {"busy": NEON_CYAN, "new": NEON_GREEN, "ok": NEON_GREEN,
                "warn": NEON_ORANGE}.get(kind, ui.TEXT_MUTED)
-        r = self._pos["upd_status"]
-        isz = max(8, int(12 * s))
-        c = (r.x + isz // 2, r.centery)
-        if kind == "busy":
-            ui.spinner(surf, c, isz // 2, col, t)
-        else:
-            ui.status_dot(surf, c, col, s)
-        tx = r.x + isz + int(8 * s)
-        ui.draw_text(surf, ui.fit(txt, px, r.right - tx), px, col, (tx, r.centery), anchor="midleft")
-
+        self._status(self._pos["upd_status"], "spin" if kind == "busy" else "dot", txt, col)
         b, new = self.btn_update, u.available
         if u.checking:
             label, color, icon = "CHECKING…", NEON_CYAN, None
@@ -997,9 +1127,31 @@ class SettingsScreen:
             label, color, icon = b.label, NEON_CYAN, ui.icon_refresh
         ui.button(surf, b.rect, label, s, color, selected=focus is b, hovered=self._hover(b.rect),
                   t=t, px=px, enabled=not u.checking, icon=icon, idle_text=ui.shade(color, 0.85))
-        x, y, w = self._pos["upd_line"]          # (the link is brighter: it's to be read)
-        ui.draw_text(surf, ui.fit(u.detail_text(), px, w), px,
-                     ui.TEXT_MUTED if u.open_failed else ui.TEXT_DIM, (x, y))
+        # (the link is brighter: it's to be read)
+        self._line("upd_line", u.detail_text(), ui.TEXT_MUTED if u.open_failed else ui.TEXT_DIM)
+
+    # HIGHWAY
+    def _draw_highway(self, focus, mouse):
+        surf, s = self.screen, self._s
+        ui.section(surf, "PREVIEW", *self._pos["preview_head"], s, right="how a song will look")
+        r = self._pos["preview"]
+        if self._preview is None or self._preview.size != r.size:
+            self._preview = Preview(r.size)
+        pic = self._preview.draw(self._values(), getattr(self, "_dt", 1 / 60),
+                                 not (self.midi and self.midi.selected_port))
+        surf.blit(pic, r)
+        pygame.draw.rect(surf, ui.EDGE_HI, r, 1, border_radius=2)
+        self.fall_sl.draw(surf, s, focus is self.fall_sl or self.fall_sl.dragging)
+        self._line("fall_desc", "Faster notes are further apart, slower ones give more time to look.")
+
+        ui.section(surf, "PERSPECTIVE", *self._pos["highway"], s)
+        self._draw_perspective(mouse)
+        self._line("highway_desc", "How much the highway narrows into the distance.")
+        self._draw_choice("colors", "NOTE COLOURS", self.color_seg, mouse,
+                          NOTE_COLORS[self.color_seg.index][2])
+        self._draw_choice("labels", "LETTERS", self.label_seg, mouse,
+                          NOTE_LABELS[self.label_seg.index][2])
+        self._draw_choice("effects", "EFFECTS", self.fx_seg, mouse, EFFECTS[self.fx_seg.index][2])
 
     def _draw_perspective(self, mouse):
         """Three cells, each with a small drawing of the highway at that perspective."""
@@ -1019,8 +1171,8 @@ class SettingsScreen:
                          border=ui.mix(col, ui.EDGE, 0.4), radius=rad)
             else:
                 ui.panel(surf, cell, alpha=200, border=ui.EDGE, radius=rad)
-            y0 = cell.y + int(9 * s)
-            y1 = cell.bottom - lab_h - int(12 * s)
+            y0 = cell.y + int(8 * s)
+            y1 = cell.bottom - lab_h - int(10 * s)
             bw = min(int(cell.w * 0.62), int((y1 - y0) * 1.9))
             tw = max(2, int(bw * (1.0 - seg.options[i] * 8.0 / 9.0)))   # as the renderer does
             cx = cell.centerx
@@ -1030,19 +1182,31 @@ class SettingsScreen:
             for k in range(1, 5):
                 pygame.draw.line(surf, ui.shade(line, 0.45), (cx - tw // 2 + tw * k // 5, y0),
                                  (cx - bw // 2 + bw * k // 5, y1))
-            for lane, d, nc in ((1, 0.62, NEON_PINK), (3, 0.25, NEON_YELLOW)):   # two notes
-                wd = bw + (tw - bw) * d
-                ny = y1 - (y1 - y0) * d
-                lw = wd / 5
-                nx = cx - wd / 2 + lw * lane
-                nh = max(2, int(7 * s * (1 - 0.45 * d)))
-                pygame.draw.rect(surf, nc if sel else ui.shade(nc, 0.45),
-                                 (int(nx + 1), int(ny - nh), max(1, int(lw - 2)), nh),
-                                 border_radius=max(1, int(2 * s)))
             pygame.draw.polygon(surf, line, pts, 1)
             ui.draw_text(surf, seg.labels[i], lab_px,
                          ui.TEXT if (sel or hov) else ui.shade(col, 0.85),
-                         (cx, cell.bottom - int(7 * s)), bold=True, anchor="midbottom")
+                         (cx, cell.bottom - int(6 * s)), bold=True, anchor="midbottom")
+
+    # Every tab
+    def _draw_buttons(self, focus, dirty):
+        surf, s, t = self.screen, self._s, self._tick
+        px = max(9, int(13 * s))
+        x, yb, w = self._pos["note"]
+        if dirty:
+            txt, col = ("Unsaved changes: SAVE keeps them, BACK throws them away.",
+                        ui.mix(NEON_ORANGE, ui.TEXT_MUTED, 0.35))
+        else:
+            txt, col = ("Volumes change as you drag. Everything else applies when you save.",
+                        ui.TEXT_DIM)
+        ui.draw_text(surf, ui.fit(txt, px, w), px, col, (x + w // 2, yb), anchor="midbottom")
+        bpx = max(10, int(18 * s))
+        b = self.btn_back
+        ui.button(surf, b.rect, b.label, s, b.color, selected=focus is b,
+                  hovered=self._hover(b.rect), t=t, px=bpx, idle_text=ui.shade(b.color, 0.85))
+        b = self.btn_save          # lit up while there is something to save
+        ui.button(surf, b.rect, b.label, s, b.color, selected=focus is b,
+                  hovered=dirty or self._hover(b.rect), t=t, px=bpx, icon=b.icon,
+                  idle_text=ui.shade(b.color, 0.8))
 
     def _pending(self):
         """What SAVE would switch the notes to, when that's not what plays them now."""
@@ -1093,7 +1257,7 @@ class SettingsScreen:
         if self._open_box():
             return [(("↑", "↓"), "Choose"), ("ENTER", "Pick"), ("ESC", "Close")]
         f = self._focus
-        items = [(("↑", "↓"), "Select")]
+        items = [("TAB", "Next page"), (("↑", "↓"), "Select")]
         if isinstance(f, Action):
             items.append(("ENTER", "Press"))
         else:
@@ -1105,3 +1269,57 @@ class SettingsScreen:
             items.append(("ENTER", "Save"))
         items.append(("ESC", "Discard & back" if dirty else "Back"))
         return items
+
+
+class Preview:
+    """A small highway that plays a few bars over and over with the settings on screen."""
+
+    def __init__(self, size):
+        self.size = tuple(size)
+        self.pic = pygame.Surface(size).convert()
+        self.renderer, self.key = None, None
+        notes = []
+        for bar in range(4):                      # broken chords under a little tune
+            root = (48, 45, 41, 43)[bar]
+            for i, step in enumerate((0, 7, 12, 16, 19, 16, 12, 7)):
+                notes.append(MidiNote(root + step - (1 if (bar, step) == (1, 16) else 0),
+                                      bar * 2 + i * 0.25, 0.24, 70, 0, LEFT))
+            for t, p, d in (((0, 76, 0.7), (0.75, 79, 0.24), (1, 84, 0.95)),
+                            ((0, 81, 0.95), (1, 78, 0.45), (1.5, 76, 0.45)),
+                            ((0, 77, 0.7), (0.75, 81, 0.24), (1, 84, 0.95)),
+                            ((0, 83, 0.45), (0.5, 79, 0.45), (1, 74, 0.95)))[bar]:
+                notes.append(MidiNote(p, bar * 2 + t, d, 90, 0, RIGHT))
+        notes.sort(key=lambda n: (n.time_sec, n.pitch))
+        rounds = [MidiNote(n.pitch, n.time_sec + 8 * k, n.duration_sec, n.velocity, 0, n.hand)
+                  for k in range(3) for n in notes]
+        self.song = SongData("preview", "", rounds, grid=[(i * 0.5, i % 4 == 0) for i in range(52)])
+        self.song.measure()
+        self.t = 0.0
+
+    def draw(self, settings, dt, letters):
+        key = tuple(settings[k] for k in ("vanish_frac", "lookahead", "note_colors", "note_labels",
+                                          "effects"))
+        if self.renderer is None:
+            self.renderer = HighwayRenderer(self.pic, settings, "preview")
+            self.engine = GameplayEngine(self.song, MODE_TESTING)
+            self.engine.on_auto_note = lambda n, i, mine: self.renderer.note_hit(n, i, "PERFECT")
+        elif key != self.key:
+            self.renderer.apply_settings(settings)
+        self.key = key
+        e = self.engine
+        self.t += dt
+        if self.t >= 16.0:                        # the third round looks just like the second
+            self.t -= 8.0
+            for i, n in enumerate(self.song.notes):
+                if n.time_sec >= self.t:
+                    e.state[i] = 0
+            self.renderer.release_all()
+        e.current_time = self.t
+        for i, n in enumerate(self.song.notes):
+            if n.time_sec > self.t:
+                break
+            if not e.state[i] and n.time_sec > self.t - 0.2:
+                e.state[i] = 1
+                self.renderer.note_hit(n, i, "PERFECT")
+        self.renderer.draw(e, dt, (), letters)
+        return self.pic

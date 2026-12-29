@@ -2,10 +2,17 @@
   KEYFALL — How to Add Songs
 ═══════════════════════════════════════════════════════
 
-OPTION A — Difficulty Folders (recommended)
+THE QUICK WAY — One MIDI file
 ────────────────────────────────────────────
-Create a folder for each song inside this songs/ directory.
-Inside the folder, place MIDI files named by difficulty:
+Just drop any .mid or .midi file into songs/ and press REFRESH (F5) in the
+song list. KeyFall puts it into a folder of its own, works out how hard it
+is, and arranges the other levels from it. That's all.
+
+
+A FOLDER WITH LEVELS — If you have several versions
+────────────────────────────────────────────
+Create a folder for the song and name the files by level. Any of them will
+do: the levels you leave out are arranged from the ones you have.
 
   songs/
     Moonlight Sonata/
@@ -16,38 +23,31 @@ Inside the folder, place MIDI files named by difficulty:
       info.txt        ← optional
       cover.png       ← optional, shown in Song Select (cover.jpg works too)
 
-Instead of named files you can also use difficulty subfolders, each holding
-one MIDI with any name:
+Instead of named files you can also use a folder per level, each holding one
+MIDI with any name:
 
   songs/
     Moonlight Sonata/
       easy/anything.mid
       hard/anything.mid
 
-info.txt format (optional):
-  title: Moonlight Sonata
+info.txt format (every line is optional):
+  title: Moonlight Sonata, 1st Movement
   author: Ludwig van Beethoven
-
-The player can then select the difficulty with ← → in Song Select.
-
-
-OPTION B — Single MIDI file (quick & easy)
-────────────────────────────────────────────
-Just drop any .mid or .midi file directly into songs/
-
-  songs/
-    my_song.mid
-
-On the next launch (or when you press REFRESH in Song Select) it is moved to
-songs/my_song/medium/my_song.mid and shows up as a MEDIUM song. Add easy/hard
-versions to that folder later if you like.
+  work: Op. 27 No. 2
+  credit: who made the MIDI file
+  licence: its licence, if you share the song
 
 
 ABOUT MIDI FILES
 ──────────────────────────────────────────────────────
   • All tracks are combined into one piano part. Drum tracks are skipped.
   • The same key played by two tracks at the same moment counts once.
-  • Big files are parsed once and cached, so later launches are fast.
+  • Two tracks called "right" and "left" (or RH and LH, upper and lower ...)
+    become the two hands. Otherwise the game works the hands out itself.
+  • Files with a steady beat get beat and bar lines on the highway. Files
+    recorded from someone's playing don't have one, and that's fine too.
+  • Songs are prepared once and cached, so later launches are fast.
 
 
 MENU MUSIC
@@ -56,12 +56,14 @@ Put one MIDI file into songs/_menu_music/ to use it as the main menu music.
 That folder does not appear in Song Select.
 
 
-MIDI FILE SOURCES
+WHERE TO FIND MIDI FILES
 ──────────────────────────────────────────────────────
-  • MuseScore.com       — export any score as MIDI
-  • ClassicalMidi.co.uk — classical pieces
-  • MidiWorld.com       — large library
-  • BitMidi.com         — community uploads
-  • Your DAW            — export from GarageBand, FL Studio, etc.
+  • mutopiaproject.org   — classical scores, free to use and share
+  • commons.wikimedia.org — search for "MIDI" and a composer
+  • musescore.com        — export a score as MIDI
+  • Your DAW             — export from GarageBand, FL Studio, etc.
+
+The songs that come with KeyFall are listed in CREDITS.txt, with who made
+them and their licences.
 
 ═══════════════════════════════════════════════════════

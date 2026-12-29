@@ -60,9 +60,3 @@ def organize_flat_midis() -> list:
             print(f"[Organizer] Failed to move {fname}: {e}")
 
     return organized
-
-
-def ensure_difficulty_folders(song_folder: str):
-    """Ensure all 4 difficulty folders exist for a song folder."""
-    for diff in DIFFICULTIES:
-        os.makedirs(os.path.join(song_folder, diff), exist_ok=True)

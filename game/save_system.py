@@ -6,7 +6,7 @@ Persists player XP, level, and song leaderboards
 import copy
 import json
 import os
-from game.constants import SAVE_FILE, DEFAULT_REVERB
+from game.constants import DEFAULT_REVERB, LEFT, SAVE_FILE
 
 
 DEFAULT_SAVE = {
@@ -81,10 +81,11 @@ def set_song_options(save_data: dict, title: str, reverb: int, sustain: bool):
         saved[title] = {"reverb": reverb, "sustain": bool(sustain)}
 
 
-def leaderboard_key(song, mode: str, speed: float) -> str:
-    """Personal bests compare like with like: same chart (song + difficulty), mode and speed."""
-    return (f"{song.title} | {getattr(song, 'difficulty', '') or '-'} | "
-            f"{mode} | {round(speed * 100)}%")
+def leaderboard_key(song, mode: str, speed: float, player=None) -> str:
+    """Personal bests compare like with like: same chart (song + difficulty), mode, speed and
+    hands (player: RIGHT or LEFT when only that hand was played)."""
+    key = f"{song.title} | {song.chart or song.difficulty or '-'} | {mode} | {round(speed * 100)}%"
+    return key if player is None else f"{key} | {'LEFT' if player == LEFT else 'RIGHT'}"
 
 
 def add_leaderboard_entry(save_data: dict, song_title: str, stats):
@@ -97,7 +98,6 @@ def add_leaderboard_entry(save_data: dict, song_title: str, stats):
         "accuracy": round(stats.accuracy, 1),
         "grade": stats.get_grade(),
         "combo": stats.max_combo,
-        "streak": stats.max_streak,
     }
 
     entries.append(entry)
