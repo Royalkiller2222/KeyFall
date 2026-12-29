@@ -76,21 +76,11 @@ def find_fallback_sf2() -> Optional[str]:
     return None
 
 def set_sf2_path(entry: str):
-    global SF2_PATH, _current_sf2
+    global SF2_PATH
     SF2_PATH = resolve_sf2_path(entry)
-    _current_sf2 = entry
 
-FLUID_AVAILABLE = False
 _sounds: Dict[int, pygame.mixer.Sound] = {}   # key -> pre-rendered Sound
 _pcm: Dict[int, np.ndarray] = {}              # key -> mono int16 samples (menu music renderer)
-_current_sf2: str = "pianos/piano.sf2"
-
-
-def sf2_exists() -> bool:
-    return os.path.exists(SF2_PATH) and os.path.getsize(SF2_PATH) > 100_000
-
-def is_available() -> bool:
-    return FLUID_AVAILABLE
 
 
 class SF2Reader:
@@ -245,7 +235,7 @@ def _render_key(sf2: SF2Reader, pitch: int, rate: int) -> Optional[np.ndarray]:
 def init_fluidsynth(sf2_path: str = None) -> bool:
     """Load a soundfont and pre-render every key. Safe to call from a background thread;
     the new sounds replace the old ones in one step when ready."""
-    global FLUID_AVAILABLE, _sounds, _pcm
+    global _sounds, _pcm
 
     path = sf2_path or SF2_PATH
     if not os.path.exists(path):
@@ -278,9 +268,8 @@ def init_fluidsynth(sf2_path: str = None) -> bool:
         finally:
             reader.close()
         _sounds, _pcm = sounds, pcm
-        FLUID_AVAILABLE = bool(sounds)
         print(f"[SF2] Ready: {len(sounds)} keys pre-rendered")
-        return FLUID_AVAILABLE
+        return bool(sounds)
     except Exception as e:
         print(f"[SF2] Init error: {e}")
         return False
@@ -296,6 +285,5 @@ def get_pcm(pitch: int) -> Optional[np.ndarray]:
 
 
 def shutdown_fluidsynth():
-    global FLUID_AVAILABLE, _sounds, _pcm
-    FLUID_AVAILABLE = False
+    global _sounds, _pcm
     _sounds, _pcm = {}, {}

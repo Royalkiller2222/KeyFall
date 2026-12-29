@@ -32,12 +32,22 @@ FS_STAMP = os.path.join(FS_DIR, "VERSION.txt")
 
 
 def is_valid_sf2(path):
+    """A complete soundfont: its header gives the size of the file (FluidSynth insists on it)."""
     try:
         with open(path, "rb") as f:
             h = f.read(12)
-        return len(h) >= 12 and h[:4] == b"RIFF" and h[8:12] == b"sfbk"
+        return (h[:4] == b"RIFF" and h[8:12] == b"sfbk"
+                and int.from_bytes(h[4:8], "little") + 8 == os.path.getsize(path))
     except Exception:
         return False
+
+
+def mark_done(result):
+    try:
+        with open(DONE, "w") as f:
+            f.write(result + "\n")
+    except OSError:
+        pass            # (only a marker: without it this script looks again next time)
 
 
 def download(url, dest, label):
@@ -113,16 +123,13 @@ def setup_fluidsynth():
 
 
 def setup():
-    # piano.sf2 is the default — always check for it specifically
-    if os.path.exists(DONE) and is_valid_sf2(SF2):
+    # piano.sf2 is the default — always check for it specifically. The marker may be missing: the
+    # file was put there by hand, or restored from the build's cache
+    if is_valid_sf2(SF2):
+        if not os.path.exists(DONE):
+            mark_done("ok")
         print("  [OK] Soundfont already ready.")
         return True
-
-    # Clean up invalid files
-    for f in [SF2, DONE]:
-        try:
-            if os.path.exists(f): os.remove(f)
-        except Exception: pass
 
     print("\n  ┌──────────────────────────────────────────────────┐")
     print("  │  Downloading YDP Grand Piano soundfont           │")
@@ -133,6 +140,7 @@ def setup():
 
     os.makedirs(os.path.join(FDIR, "pianos"), exist_ok=True)
     tmp_tar = os.path.join(FDIR, "_piano.tar.bz2")
+    tmp_sf2 = os.path.join(FDIR, "_piano.part")
 
     # ── Try YDP Grand Piano (tar.bz2) ────────────────────────────
     sz = download(YDP_URL, tmp_tar, YDP_NAME)
@@ -144,28 +152,33 @@ def setup():
                 sf2_members = [m for m in tar.getmembers()
                                if m.name.lower().endswith(".sf2")]
                 if sf2_members:
-                    m = sf2_members[0]
-                    m.name = os.path.basename(m.name)  # strip path
-                    tar.extract(m, FDIR)
-                    extracted = os.path.join(FDIR, m.name)
-                    shutil.move(extracted, SF2)
-                    print(f"  Extracted: {sf2_members[0].name}")
+                    # (a broken archive must not leave half a soundfont where the game finds it)
+                    with tar.extractfile(sf2_members[0]) as src, open(tmp_sf2, "wb") as dst:
+                        shutil.copyfileobj(src, dst)
+                    os.replace(tmp_sf2, SF2)
+                    print(f"  Extracted: {os.path.basename(sf2_members[0].name)}")
                 else:
                     print(f"  No SF2 in archive. Contents: {[m.name for m in tar.getmembers()[:5]]}")
         except Exception as e:
             print(f"  Extraction failed: {e}")
-        finally:
-            try: os.remove(tmp_tar)
-            except: pass
+    for f in (tmp_tar, tmp_sf2):
+        try: os.remove(f)
+        except OSError: pass
 
     # ── Validate YDP result ───────────────────────────────────────
     if is_valid_sf2(SF2):
-        open(DONE, 'w').write('ok\n')
+        mark_done("ok")
         print(f"\n  [OK] YDP Grand Piano ready! ({os.path.getsize(SF2)//1024}KB)")
         print("  [OK] Audio setup complete!\n")
         return True
 
     # ── Download failed ───────────────────────────────────────────
+    if os.path.exists(SF2):     # incomplete: out of the way, so the game takes another piano
+        try:
+            os.replace(SF2, SF2 + ".damaged")
+            print("  piano.sf2 is damaged - renamed to piano.sf2.damaged")
+        except OSError:
+            pass
     print("\n  ─────────────────────────────────────────────────────")
     print("  Auto-download failed. Manual setup:")
     print()
@@ -175,7 +188,7 @@ def setup():
     print("       YDP-GrandPiano-SF2-20160804.tar.bz2")
     print("    2. Extract the .sf2 file from the archive")
     print("    3. Rename it piano.sf2")
-    print(f"    4. Place in: {FDIR}")
+    print(f"    4. Place in: {os.path.dirname(SF2)}")
     print()
     print("  Option B — Any SF2 piano soundfont:")
     print("    https://musical-artifacts.com/artifacts?formats=sf2&tags=piano")
@@ -183,7 +196,7 @@ def setup():
     print("  Game works fine with built-in synth in the meantime.")
     print("  ─────────────────────────────────────────────────────\n")
 
-    open(DONE, 'w').write('failed\n')
+    mark_done("failed")
     return False
 
 

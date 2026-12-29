@@ -236,8 +236,6 @@ class FreePlay:
             if k == pygame.K_ESCAPE:
                 self.set_sustain(False)
                 return "back"
-            if k == pygame.K_F11:
-                return "fullscreen"
             if k in (pygame.K_LEFT, pygame.K_RIGHT):       # which octave the letters play
                 step = -1 if k == pygame.K_LEFT else 1
                 self._octave_shift = max(-3, min(3, self._octave_shift + step))
@@ -315,6 +313,8 @@ class FreePlay:
     # ── Key state (computer keys, mouse and MIDI all go through these) ──
     def press(self, pitch, velocity, flash=0.4, sound=True):
         """A key goes down. MIDI notes have already sounded, so they come with sound=False."""
+        if not PIANO_LOW <= pitch <= PIANO_HIGH:
+            return      # a small MIDI keyboard shifted past the piano's end: heard, not drawn
         self._held.add(pitch)
         self._sustained.discard(pitch)
         self._flashes[pitch] = flash

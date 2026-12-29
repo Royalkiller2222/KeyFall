@@ -28,6 +28,11 @@ AUTO_CHAN = 1        # one-shots: autoplay, test note
 QUIET_CHAN = 2       # one-shots at reduced volume (song previews)
 CHANNELS = (PLAYER_CHAN, AUTO_CHAN, QUIET_CHAN)
 
+# A soundfont whose C-E-G chord goes over full scale (LOUD_PEAK, at gain 1) distorts as soon as
+# a few notes sound together. It is turned down to LEVEL_PEAK, about as loud as the pianos.
+LOUD_PEAK = 1.0
+LEVEL_PEAK = 0.8
+
 _lib = None
 _load_error = ""
 _load_lock = threading.Lock()
@@ -58,6 +63,8 @@ _SIGS = {
     "fluid_synth_set_gain":              (None,  [_P, C.c_float]),
     "fluid_synth_get_active_voice_count": (C.c_int, [_P]),
     "fluid_synth_write_s16":             (C.c_int, [_P, C.c_int, _P, C.c_int, C.c_int,
+                                                    _P, C.c_int, C.c_int]),
+    "fluid_synth_write_float":           (C.c_int, [_P, C.c_int, _P, C.c_int, C.c_int,
                                                     _P, C.c_int, C.c_int]),
     "new_fluid_audio_driver":            (_P,    [_P, _P]),
     "delete_fluid_audio_driver":         (None,  [_P]),
@@ -145,18 +152,21 @@ class Synth:
     """One FluidSynth instance with a soundfont loaded on CHANNELS.
 
     With audio=True it plays live through its own audio driver (WASAPI, falling back to
-    DirectSound/SDL3); with audio=False nothing is opened and write_s16() renders offline."""
+    DirectSound/SDL3); with audio=False nothing is opened and write_s16() renders offline.
+    Notes are given as keys of the soundfont: key(pitch) says which one plays a pitch."""
 
     DRIVERS = ("wasapi", "dsound", "sdl3")
 
     def __init__(self, sf2_path: str, sample_rate: int = 48000, audio: bool = True,
-                 gain: float = 0.5, low_memory: bool = False):
+                 gain: float = 0.5):
         lib = _load()
         if lib is None:
             raise RuntimeError(_load_error)
         self._lib = lib
-        self._lock = threading.Lock()
-        self.driver_name = None
+        self._lock = threading.Lock()    # opening and closing (notes need none)
+        self._live = audio
+        self.keys = list(range(128))     # pitch -> key that plays it   (see _probe)
+        self.level = 1.0                 # times the gain
         self.settings = lib.new_fluid_settings()
         s = self.settings
         lib.fluid_settings_setnum(s, b"synth.sample-rate", float(sample_rate))
@@ -164,8 +174,10 @@ class Synth:
         lib.fluid_settings_setint(s, b"synth.polyphony", 256)
         lib.fluid_settings_setint(s, b"synth.midi-channels", 16)
         lib.fluid_settings_setint(s, b"synth.threadsafe-api", 1)
-        if low_memory:   # offline renders: only the samples the song actually uses are loaded
-            lib.fluid_settings_setint(s, b"synth.dynamic-sample-loading", 1)
+        # Load only the samples of the preset that is played, not all of a General MIDI
+        # soundfont. It happens in fluid_synth_program_select() below, never while playing.
+        lib.fluid_settings_setint(s, b"synth.dynamic-sample-loading", 1)
+        self._set_effects(False)         # (until _probe is done)
         self.synth = lib.new_fluid_synth(s)
         if not self.synth:
             lib.delete_fluid_settings(s)
@@ -178,11 +190,54 @@ class Synth:
             bank, prog = _first_preset(lib, self.synth, self.sfid)
             for ch in CHANNELS:
                 lib.fluid_synth_program_select(self.synth, ch, self.sfid, bank, prog)
+            self._probe()
+            self._set_effects(True)
+            self.set_gain(gain)
             if audio:
                 self._open_driver()
         except Exception:
             self.close()
             raise
+
+    def _set_effects(self, on: bool):
+        for name in (b"synth.reverb.active", b"synth.chorus.active"):
+            self._lib.fluid_settings_setint(self.settings, name, int(on))
+
+    def _probe(self):
+        """Try the soundfont out before it is heard. Takes a few milliseconds and, with the
+        effects off, leaves no trace in what the synth plays afterwards.
+
+        keys: FluidSynth is silent on keys the preset has no sample for. A flute lacks
+        everything below its range, which is up to half of a piano piece, so such a key plays
+        the nearest octave that has a sample.
+        level: turns down a soundfont that is too loud to play chords (see LOUD_PEAK). All
+        others stay exactly as they are."""
+        has = set()
+        for key in range(128):
+            self.noteon(PLAYER_CHAN, key, 100)
+            if self.active_voices():
+                has.add(key)
+                self._hush()
+        for key in range(128):
+            octaves = [k for k in has if (k - key) % 12 == 0]
+            if key not in has and octaves:
+                self.keys[key] = min(octaves, key=lambda k: (abs(k - key), k))
+        self._lib.fluid_synth_set_gain(self.synth, 1.0)
+        for pitch in (60, 64, 67):
+            self.noteon(PLAYER_CHAN, self.keys[pitch], 100)
+        peak = float(np.max(np.abs(self._write_float(24000))))     # its first half second
+        self._hush()
+        if peak > LOUD_PEAK:
+            self.level = LEVEL_PEAK / peak
+
+    def _hush(self):
+        """(offline) End every voice at once."""
+        self._lib.fluid_synth_all_sounds_off(self.synth, -1)
+        self._write_float(64)            # voices end with the next block that is rendered
+
+    def key(self, pitch: int) -> int:
+        """The key that plays this pitch: itself, or another octave's (see _probe)."""
+        return self.keys[pitch] if 0 <= pitch < 128 else pitch
 
     def _open_driver(self):
         lib, s = self._lib, self.settings
@@ -196,10 +251,28 @@ class Synth:
                 continue   # driver not compiled into this build
             drv = lib.new_fluid_audio_driver(s, self.synth)
             if drv:
-                self.driver, self.driver_name = drv, name
+                self.driver = drv
                 print(f"[FluidSynth] Audio driver: {name}")
                 return
         raise RuntimeError("no FluidSynth audio driver could be opened")
+
+    def reopen_driver(self) -> bool:
+        """Move the sound to the output device Windows uses now; the notes that are sounding
+        go on. False if there is none (the synth stays silent until a later call finds one)."""
+        with self._lock:
+            if not self._live or not self.synth:
+                return False
+            if self.driver:
+                self._lib.delete_fluid_audio_driver(self.driver)
+                self.driver = None
+            else:       # nothing was rendered since: don't let the notes from then burst out
+                self._lib.fluid_synth_all_sounds_off(self.synth, -1)
+            try:
+                self._open_driver()
+                return True
+            except Exception as e:
+                print(f"[FluidSynth] {e}")
+                return False
 
     # ── playing (thread-safe) ─────────────────────────────────────
     def noteon(self, chan: int, key: int, vel: int):
@@ -226,7 +299,8 @@ class Synth:
 
     def set_gain(self, gain: float):
         if self.synth:
-            self._lib.fluid_synth_set_gain(self.synth, float(max(0.0, min(10.0, gain))))
+            self._lib.fluid_synth_set_gain(self.synth,
+                                           float(max(0.0, min(10.0, gain * self.level))))
 
     def set_reverb(self, amount: float):
         """Reverb from 0 (off) to 1. Every channel sends all of its sound to the reverb (the
@@ -256,6 +330,13 @@ class Synth:
             base = out.ctypes.data
             # interleaved: left at sample 0, 2, 4...; right at 1, 3, 5...
             self._lib.fluid_synth_write_s16(self.synth, frames, base, 0, 2, base, 1, 2)
+        return out
+
+    def _write_float(self, frames: int) -> np.ndarray:
+        """Like write_s16, with 1.0 for full scale and nothing cut off above it."""
+        out = np.zeros((frames, 2), dtype=np.float32)
+        base = out.ctypes.data
+        self._lib.fluid_synth_write_float(self.synth, frames, base, 0, 2, base, 1, 2)
         return out
 
     def close(self):
@@ -288,7 +369,8 @@ def render_song(sf2_path: str, song, sample_rate: int = 44100, max_sec: float = 
     if not events:
         return None
     events.sort()
-    syn = Synth(sf2_path, sample_rate, audio=False, gain=gain, low_memory=True)
+    syn = Synth(sf2_path, sample_rate, audio=False, gain=gain)
+    down = {}            # key -> notes on it (two pitches can share one, see Synth.key)
     try:
         chunks, pos = [], 0
         for frame, _, is_on, pitch, vel in events:
@@ -298,10 +380,12 @@ def render_song(sf2_path: str, song, sample_rate: int = 44100, max_sec: float = 
                 pos = frame
                 if cancelled():
                     return None
+            key = syn.key(pitch)
+            down[key] = down.get(key, 0) + (1 if is_on else -1)
             if is_on:
-                syn.noteon(AUTO_CHAN, pitch, vel)
-            else:
-                syn.noteoff(AUTO_CHAN, pitch)
+                syn.noteon(AUTO_CHAN, key, vel)
+            elif not down[key]:
+                syn.noteoff(AUTO_CHAN, key)
         if total > pos:
             chunks.append(syn.write_s16(total - pos))
     finally:

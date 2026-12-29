@@ -20,6 +20,8 @@ git diff --quiet
 if errorlevel 1 goto dirty
 git diff --cached --quiet
 if errorlevel 1 goto dirty
+REM A new file that was never added would be missing from the release
+for /f "delims=" %%f in ('git ls-files --others --exclude-standard') do goto dirty
 
 set "LAST="
 for /f "delims=" %%t in ('git describe --tags --abbrev^=0 2^>nul') do set "LAST=%%t"
@@ -29,6 +31,10 @@ set "VER="
 set /p "VER= Version for the new release, e.g. 1.1.0 or 1.1.0-beta.1: "
 if not defined VER ( echo  Cancelled. & pause & exit /b 1 )
 if /i not "%VER:~0,1%"=="v" set "VER=v%VER%"
+
+REM The update check in every copy of the game only understands versions like these
+set VER| findstr /r /x /c:"VER=v[0-9][0-9]*\.[0-9][0-9]*\.[0-9][0-9]*" /c:"VER=v[0-9][0-9]*\.[0-9][0-9]*\.[0-9][0-9]*-[0-9A-Za-z][0-9A-Za-z.-]*" >nul
+if errorlevel 1 ( echo  "%VER%" is not a version like 1.1.0 or 1.1.0-beta.1. & pause & exit /b 1 )
 
 git rev-parse -q --verify "refs/tags/%VER%" >nul
 if not errorlevel 1 ( echo  %VER% already exists - pick a new version. & pause & exit /b 1 )
