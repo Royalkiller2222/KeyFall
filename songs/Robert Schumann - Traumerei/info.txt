@@ -1,0 +1,6 @@
+title: Träumerei
+author: Robert Schumann
+work: Op. 15 No. 7
+credit: Bernd Krueger, piano-midi.de
+source: https://commons.wikimedia.org/wiki/File:Schumann_-_Dreaming.mid
+licence: CC BY-SA 3.0 DE

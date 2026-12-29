@@ -1,0 +1,6 @@
+title: The Happy Farmer
+author: Robert Schumann
+work: Op. 68 No. 10
+credit: Bernd Krueger, piano-midi.de
+source: https://commons.wikimedia.org/wiki/File:Schumann_-_The_Happy_Farmer.mid
+licence: CC BY-SA 3.0 DE

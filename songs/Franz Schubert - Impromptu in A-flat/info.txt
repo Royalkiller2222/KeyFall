@@ -1,0 +1,6 @@
+title: Impromptu in A-flat
+author: Franz Schubert
+work: Op. 90 No. 4
+credit: Bernd Krueger, piano-midi.de
+source: https://commons.wikimedia.org/wiki/File:Schubert_Impromptus_D899_No_4.mid
+licence: CC BY-SA 2.0 DE

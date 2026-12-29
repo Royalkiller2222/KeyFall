@@ -1,0 +1,6 @@
+title: Minuet in G Minor
+author: Christian Petzold
+work: BWV Anh. 115
+credit: Allen Garvin, Mutopia Project
+source: https://www.mutopiaproject.org/cgibin/piece-info.cgi?id=76
+licence: Public domain

@@ -1,0 +1,6 @@
+title: March of the Wooden Soldiers
+author: Pyotr Ilyich Tchaikovsky
+work: Op. 39 No. 5
+credit: Anonymous, Mutopia Project
+source: https://www.mutopiaproject.org/cgibin/piece-info.cgi?id=1806
+licence: Public domain

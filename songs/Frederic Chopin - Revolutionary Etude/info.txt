@@ -1,0 +1,6 @@
+title: Revolutionary Étude
+author: Frédéric Chopin
+work: Op. 10 No. 12
+credit: Bernd Krueger, piano-midi.de
+source: https://commons.wikimedia.org/wiki/File:Chopin_-_Revolutionary_Etude.mid
+licence: CC BY-SA 3.0 DE

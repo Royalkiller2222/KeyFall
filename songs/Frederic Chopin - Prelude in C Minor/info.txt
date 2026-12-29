@@ -1,0 +1,6 @@
+title: Prelude in C Minor
+author: Frédéric Chopin
+work: Op. 28 No. 20
+credit: Bernd Krueger, piano-midi.de
+source: https://commons.wikimedia.org/wiki/File:Chopin_-_Prelude_in_C_Minor.mid
+licence: CC BY-SA 3.0 DE

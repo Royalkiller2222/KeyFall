@@ -1,0 +1,5 @@
+title: The Entertainer
+author: Scott Joplin
+credit: Chris Sawer, Mutopia Project
+source: https://www.mutopiaproject.org/cgibin/piece-info.cgi?id=263
+licence: Public domain

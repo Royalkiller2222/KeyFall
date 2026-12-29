@@ -1,0 +1,6 @@
+title: Old French Song
+author: Pyotr Ilyich Tchaikovsky
+work: Op. 39 No. 16
+credit: David McNamara, Mutopia Project
+source: https://www.mutopiaproject.org/cgibin/piece-info.cgi?id=2080
+licence: Public domain

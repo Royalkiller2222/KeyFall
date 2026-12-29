@@ -1,0 +1,6 @@
+title: The Blue Danube
+author: Johann Strauss II
+work: Op. 314, theme
+credit: Nikos Kouremenos, Mutopia Project
+source: https://www.mutopiaproject.org/cgibin/piece-info.cgi?id=519
+licence: CC BY-SA 4.0

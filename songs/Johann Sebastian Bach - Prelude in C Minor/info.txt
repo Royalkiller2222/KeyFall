@@ -1,0 +1,6 @@
+title: Prelude in C Minor
+author: Johann Sebastian Bach
+work: BWV 847
+credit: Davide Castellone, Mutopia Project
+source: https://www.mutopiaproject.org/cgibin/piece-info.cgi?id=550
+licence: Public domain

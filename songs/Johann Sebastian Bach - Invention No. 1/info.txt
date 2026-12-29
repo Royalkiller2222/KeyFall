@@ -1,0 +1,6 @@
+title: Invention No. 1
+author: Johann Sebastian Bach
+work: BWV 772
+credit: Jeff Covey, Mutopia Project
+source: https://www.mutopiaproject.org/cgibin/piece-info.cgi?id=40
+licence: CC BY-SA 3.0

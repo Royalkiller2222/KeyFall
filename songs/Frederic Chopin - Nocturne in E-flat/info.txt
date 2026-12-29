@@ -1,0 +1,6 @@
+title: Nocturne in E-flat
+author: Frédéric Chopin
+work: Op. 9 No. 2
+credit: Renato Biolcati Rinaldi, Mutopia Project
+source: https://www.mutopiaproject.org/cgibin/piece-info.cgi?id=1590
+licence: CC BY-SA 3.0

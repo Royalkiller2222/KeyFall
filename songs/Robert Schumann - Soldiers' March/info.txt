@@ -1,0 +1,6 @@
+title: Soldiers' March
+author: Robert Schumann
+work: Op. 68 No. 2
+credit: Philippe Hézaine, Mutopia Project
+source: https://www.mutopiaproject.org/cgibin/piece-info.cgi?id=650
+licence: CC BY-SA 2.5

@@ -1,0 +1,6 @@
+title: Black Key Étude
+author: Frédéric Chopin
+work: Op. 10 No. 5
+credit: Bernd Krueger, piano-midi.de
+source: https://commons.wikimedia.org/wiki/File:Chopin_-_Black_Key_Etude.mid
+licence: CC BY-SA 3.0 DE

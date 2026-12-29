@@ -1,0 +1,6 @@
+title: Liebestraum No. 3
+author: Franz Liszt
+work: S. 541 No. 3
+credit: Bernd Krueger, piano-midi.de
+source: https://commons.wikimedia.org/wiki/File:Liszt_-_Love_Dreams_No._3.mid
+licence: CC BY-SA 3.0 DE

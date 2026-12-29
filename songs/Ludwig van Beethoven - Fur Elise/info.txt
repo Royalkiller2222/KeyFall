@@ -1,0 +1,6 @@
+title: Für Elise
+author: Ludwig van Beethoven
+work: WoO 59
+credit: Bernd Krueger, piano-midi.de
+source: https://commons.wikimedia.org/wiki/File:Beethoven_-_Fur_Elise.mid
+licence: CC BY-SA 3.0 DE

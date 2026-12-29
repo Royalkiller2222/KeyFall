@@ -1,0 +1,6 @@
+title: Moonlight Sonata, 3rd Movement
+author: Ludwig van Beethoven
+work: Op. 27 No. 2
+credit: Stewart Holmes, Mutopia Project
+source: https://www.mutopiaproject.org/cgibin/piece-info.cgi?id=276
+licence: CC BY-SA 2.5

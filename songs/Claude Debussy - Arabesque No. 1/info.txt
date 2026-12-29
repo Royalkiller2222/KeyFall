@@ -1,0 +1,6 @@
+title: Arabesque No. 1
+author: Claude Debussy
+work: L. 66 No. 1
+credit: Keith OHara, Mutopia Project
+source: https://www.mutopiaproject.org/cgibin/piece-info.cgi?id=1777
+licence: Public domain

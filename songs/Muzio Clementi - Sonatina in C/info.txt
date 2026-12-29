@@ -1,0 +1,6 @@
+title: Sonatina in C
+author: Muzio Clementi
+work: Op. 36 No. 1, 1st movement
+credit: Brian D. Rude, Mutopia Project
+source: https://www.mutopiaproject.org/cgibin/piece-info.cgi?id=804
+licence: Public domain

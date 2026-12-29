@@ -1,0 +1,6 @@
+title: Arabesque
+author: Friedrich Burgmüller
+work: Op. 100 No. 2
+credit: Bas Wassink, Mutopia Project
+source: https://www.mutopiaproject.org/cgibin/piece-info.cgi?id=203
+licence: Public domain

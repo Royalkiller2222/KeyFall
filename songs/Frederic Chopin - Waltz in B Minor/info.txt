@@ -1,0 +1,6 @@
+title: Waltz in B Minor
+author: Frédéric Chopin
+work: Op. 69 No. 2
+credit: Roland Goretzki, Mutopia Project
+source: https://www.mutopiaproject.org/cgibin/piece-info.cgi?id=511
+licence: Public domain

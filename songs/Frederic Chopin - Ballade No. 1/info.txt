@@ -1,0 +1,6 @@
+title: Ballade No. 1
+author: Frédéric Chopin
+work: Op. 23
+credit: Javier Ruiz-Alma, Mutopia Project
+source: https://www.mutopiaproject.org/cgibin/piece-info.cgi?id=1959
+licence: CC BY-SA 4.0

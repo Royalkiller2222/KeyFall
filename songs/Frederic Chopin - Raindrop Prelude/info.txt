@@ -1,0 +1,6 @@
+title: Raindrop Prelude
+author: Frédéric Chopin
+work: Op. 28 No. 15
+credit: Magnus Lewis-Smith, Mutopia Project
+source: https://www.mutopiaproject.org/cgibin/piece-info.cgi?id=471
+licence: Public domain

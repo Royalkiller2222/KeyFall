@@ -1,0 +1,6 @@
+title: Ballade
+author: Friedrich Burgmüller
+work: Op. 100 No. 15
+credit: Bas Wassink, Mutopia Project
+source: https://www.mutopiaproject.org/cgibin/piece-info.cgi?id=227
+licence: Public domain

@@ -1,0 +1,383 @@
+═══════════════════════════════════════════════════════════════════════
+  KEYFALL — Where the songs come from
+═══════════════════════════════════════════════════════════════════════
+
+The music itself is old enough to belong to everybody. The MIDI files
+were made by the people named here, who let anyone share and change
+them under the licence given with each. Thank you!
+
+In every folder one level is that MIDI file ("original" below, with
+what was changed in it). The other levels were arranged from it with
+KeyFall and carry the same licence.
+
+
+JOHANN SEBASTIAN BACH
+───────────────────────────────────────────────────────────────────────
+Invention No. 1, BWV 772
+    MIDI by Jeff Covey, Mutopia Project · CC BY-SA 3.0
+    https://www.mutopiaproject.org/cgibin/piece-info.cgi?id=40
+    original: medium.mid
+
+Prelude in C Major, BWV 846
+    MIDI by Tobias Erbsland, Mutopia Project · Public domain
+    https://www.mutopiaproject.org/cgibin/piece-info.cgi?id=5
+    original: medium.mid (played faster)
+
+Prelude in C Minor, BWV 847
+    MIDI by Davide Castellone, Mutopia Project · Public domain
+    https://www.mutopiaproject.org/cgibin/piece-info.cgi?id=550
+    original: extreme.mid
+
+
+LUDWIG VAN BEETHOVEN
+───────────────────────────────────────────────────────────────────────
+Appassionata Sonata, 3rd Movement, Op. 57
+    MIDI by Stelios Samelis, Mutopia Project · Public domain
+    https://www.mutopiaproject.org/cgibin/piece-info.cgi?id=937
+    original: extreme.mid
+
+Für Elise, WoO 59
+    MIDI by Bernd Krueger, piano-midi.de · CC BY-SA 3.0 DE
+    https://commons.wikimedia.org/wiki/File:Beethoven_-_Fur_Elise.mid
+    original: hard.mid
+
+Moonlight Sonata, 1st Movement, Op. 27 No. 2
+    MIDI by Bernd Krueger, piano-midi.de · CC BY-SA 3.0 DE
+    https://commons.wikimedia.org/wiki/File:Beethoven_-_Moonlight_Sonata_1st_Movement.mid
+    original: medium.mid
+
+Moonlight Sonata, 2nd Movement, Op. 27 No. 2
+    MIDI by Stewart Holmes, Mutopia Project · CC BY-SA 2.5
+    https://www.mutopiaproject.org/cgibin/piece-info.cgi?id=276
+    original: medium.mid (played faster)
+
+Moonlight Sonata, 3rd Movement, Op. 27 No. 2
+    MIDI by Stewart Holmes, Mutopia Project · CC BY-SA 2.5
+    https://www.mutopiaproject.org/cgibin/piece-info.cgi?id=276
+    original: extreme.mid (played faster)
+
+Ode to Joy, Op. 125, theme
+    MIDI by Peter Chubb, Mutopia Project · Public domain
+    https://www.mutopiaproject.org/cgibin/piece-info.cgi?id=528
+    original: medium.mid
+
+Pathétique Sonata, 1st Movement, Op. 13
+    MIDI by Chris Sawer, Mutopia Project · Public domain
+    https://www.mutopiaproject.org/cgibin/piece-info.cgi?id=299
+    original: extreme.mid (played slower)
+
+Pathétique Sonata, 2nd Movement, Op. 13
+    MIDI by Bernd Krueger, piano-midi.de · CC BY-SA 3.0 DE
+    https://commons.wikimedia.org/wiki/File:Beethoven_-_Pathetique_2nd_Movement.mid
+    original: hard.mid
+
+Pathétique Sonata, 3rd Movement, Op. 13
+    MIDI by Chris Sawer, Mutopia Project · Public domain
+    https://www.mutopiaproject.org/cgibin/piece-info.cgi?id=296
+    original: hard.mid (played slower)
+
+
+JOHANNES BRAHMS
+───────────────────────────────────────────────────────────────────────
+Waltz in A-flat, Op. 39 No. 15
+    MIDI by Brian D. Rude, Mutopia Project · Public domain
+    https://www.mutopiaproject.org/cgibin/piece-info.cgi?id=794
+    original: medium.mid (played slower)
+
+
+FRIEDRICH BURGMÜLLER
+───────────────────────────────────────────────────────────────────────
+Arabesque, Op. 100 No. 2
+    MIDI by Bas Wassink, Mutopia Project · Public domain
+    https://www.mutopiaproject.org/cgibin/piece-info.cgi?id=203
+    original: hard.mid (repeats written out)
+
+Ballade, Op. 100 No. 15
+    MIDI by Bas Wassink, Mutopia Project · Public domain
+    https://www.mutopiaproject.org/cgibin/piece-info.cgi?id=227
+    original: hard.mid (played faster)
+
+
+FRÉDÉRIC CHOPIN
+───────────────────────────────────────────────────────────────────────
+Aeolian Harp Étude, Op. 25 No. 1
+    MIDI by Roland Goretzki, Mutopia Project · Public domain
+    https://www.mutopiaproject.org/cgibin/piece-info.cgi?id=489
+    original: extreme.mid (played slower)
+
+Ballade No. 1, Op. 23
+    MIDI by Javier Ruiz-Alma, Mutopia Project · CC BY-SA 4.0
+    https://www.mutopiaproject.org/cgibin/piece-info.cgi?id=1959
+    original: extreme.mid (played faster)
+
+Black Key Étude, Op. 10 No. 5
+    MIDI by Bernd Krueger, piano-midi.de · CC BY-SA 3.0 DE
+    https://commons.wikimedia.org/wiki/File:Chopin_-_Black_Key_Etude.mid
+    original: extreme.mid
+
+Fantaisie-Impromptu, Op. 66
+    MIDI by Bernd Krueger, piano-midi.de · CC BY-SA 3.0 DE
+    https://commons.wikimedia.org/wiki/File:Chopin_-_Fantaisie-Impromptu.mid
+    original: extreme.mid
+
+Minute Waltz, Op. 64 No. 1
+    MIDI by Magnus Lewis-Smith, Mutopia Project · Public domain
+    https://www.mutopiaproject.org/cgibin/piece-info.cgi?id=483
+    original: hard.mid (played slower)
+
+Nocturne in E-flat, Op. 9 No. 2
+    MIDI by Renato Biolcati Rinaldi, Mutopia Project · CC BY-SA 3.0
+    https://www.mutopiaproject.org/cgibin/piece-info.cgi?id=1590
+    original: medium.mid (played slower)
+
+Prelude in A Major, Op. 28 No. 7
+    MIDI by Magnus Lewis-Smith, Mutopia Project · Public domain
+    https://www.mutopiaproject.org/cgibin/piece-info.cgi?id=470
+    original: medium.mid (played slower)
+
+Prelude in C Minor, Op. 28 No. 20
+    MIDI by Bernd Krueger, piano-midi.de · CC BY-SA 3.0 DE
+    https://commons.wikimedia.org/wiki/File:Chopin_-_Prelude_in_C_Minor.mid
+    original: medium.mid
+
+Prelude in E Minor, Op. 28 No. 4
+    MIDI by Bernd Krueger, piano-midi.de · CC BY-SA 3.0 DE
+    https://commons.wikimedia.org/wiki/File:Chopin_-_Prelude_in_E_Minor.mid
+    original: medium.mid
+
+Raindrop Prelude, Op. 28 No. 15
+    MIDI by Magnus Lewis-Smith, Mutopia Project · Public domain
+    https://www.mutopiaproject.org/cgibin/piece-info.cgi?id=471
+    original: hard.mid (played slower)
+
+Revolutionary Étude, Op. 10 No. 12
+    MIDI by Bernd Krueger, piano-midi.de · CC BY-SA 3.0 DE
+    https://commons.wikimedia.org/wiki/File:Chopin_-_Revolutionary_Etude.mid
+    original: extreme.mid
+
+Waltz in B Minor, Op. 69 No. 2
+    MIDI by Roland Goretzki, Mutopia Project · Public domain
+    https://www.mutopiaproject.org/cgibin/piece-info.cgi?id=511
+    original: hard.mid
+
+
+MUZIO CLEMENTI
+───────────────────────────────────────────────────────────────────────
+Sonatina in C, Op. 36 No. 1, 1st movement
+    MIDI by Brian D. Rude, Mutopia Project · Public domain
+    https://www.mutopiaproject.org/cgibin/piece-info.cgi?id=804
+    original: medium.mid
+
+
+CLAUDE DEBUSSY
+───────────────────────────────────────────────────────────────────────
+Arabesque No. 1, L. 66 No. 1
+    MIDI by Keith OHara, Mutopia Project · Public domain
+    https://www.mutopiaproject.org/cgibin/piece-info.cgi?id=1777
+    original: hard.mid (played slower)
+
+Clair de Lune, L. 75 No. 3
+    MIDI by Bernd Krueger, piano-midi.de · CC BY-SA 3.0 DE
+    https://commons.wikimedia.org/wiki/File:Debussy_-_Clair_de_Lune.mid
+    original: hard.mid
+
+
+EDVARD GRIEG
+───────────────────────────────────────────────────────────────────────
+In the Hall of the Mountain King, Op. 46 No. 4
+    MIDI by Coyau, Mutopia Project · Public domain
+    https://www.mutopiaproject.org/cgibin/piece-info.cgi?id=1888
+    original: hard.mid (speeds up all the way through, grace notes moved before the beat)
+
+Wedding Day at Troldhaugen, Op. 65 No. 6
+    MIDI by Bernd Krueger, piano-midi.de · CC BY-SA 2.0 DE
+    https://commons.wikimedia.org/wiki/File:Grieg_Lyric_Pieces_Wedding.mid
+    original: extreme.mid
+
+
+SCOTT JOPLIN
+───────────────────────────────────────────────────────────────────────
+Maple Leaf Rag
+    MIDI by Chris Sawer, Mutopia Project · Public domain
+    https://www.mutopiaproject.org/cgibin/piece-info.cgi?id=23
+    original: hard.mid (played slower)
+
+The Entertainer
+    MIDI by Chris Sawer, Mutopia Project · Public domain
+    https://www.mutopiaproject.org/cgibin/piece-info.cgi?id=263
+    original: hard.mid (played faster)
+
+
+FRANZ LISZT
+───────────────────────────────────────────────────────────────────────
+Consolation No. 3, S. 172 No. 3
+    MIDI by Ryan Prince, Mutopia Project · CC BY 3.0
+    https://www.mutopiaproject.org/cgibin/piece-info.cgi?id=1647
+    original: hard.mid
+
+Hungarian Rhapsody No. 2, S. 244 No. 2
+    MIDI by Bernd Krueger, piano-midi.de · CC BY-SA 3.0 DE
+    https://commons.wikimedia.org/wiki/File:Liszt_-_Hungarian_Rhapsody_No._2.mid
+    original: extreme.mid
+
+Liebestraum No. 3, S. 541 No. 3
+    MIDI by Bernd Krueger, piano-midi.de · CC BY-SA 3.0 DE
+    https://commons.wikimedia.org/wiki/File:Liszt_-_Love_Dreams_No._3.mid
+    original: extreme.mid
+
+
+WOLFGANG AMADEUS MOZART
+───────────────────────────────────────────────────────────────────────
+Rondo alla Turca, K. 331, 3rd movement
+    MIDI by Bernd Krueger, piano-midi.de · CC BY-SA 3.0 DE
+    https://commons.wikimedia.org/wiki/File:Mozart_-_Turkish_March.mid
+    original: extreme.mid
+
+Sonata in C, K. 545, 1st movement
+    MIDI by Bernd Krueger, piano-midi.de · CC BY-SA 3.0 DE
+    https://commons.wikimedia.org/wiki/File:Mozart_-_Sonata_Facile_1st_Movement.mid
+    original: extreme.mid
+
+Twinkle, Twinkle, Little Star, K. 265, theme
+    MIDI by Michael Bednarek, Wikimedia Commons · Public domain
+    https://commons.wikimedia.org/wiki/File:K265_(Ah_vous_dirai-je,_Maman).mid
+    original: medium.mid (only the theme, on a steady beat, split into two hands)
+
+
+CHRISTIAN PETZOLD
+───────────────────────────────────────────────────────────────────────
+Minuet in G, BWV Anh. 114
+    MIDI by Allen Garvin, Mutopia Project · Public domain
+    https://www.mutopiaproject.org/cgibin/piece-info.cgi?id=75
+    original: easy.mid (played slower)
+
+Minuet in G Minor, BWV Anh. 115
+    MIDI by Allen Garvin, Mutopia Project · Public domain
+    https://www.mutopiaproject.org/cgibin/piece-info.cgi?id=76
+    original: easy.mid (played slower)
+
+
+SERGEI RACHMANINOFF
+───────────────────────────────────────────────────────────────────────
+Prelude in C-sharp Minor, Op. 3 No. 2
+    MIDI by Petro Kostandy, Mutopia Project · CC BY-SA 4.0
+    https://www.mutopiaproject.org/cgibin/piece-info.cgi?id=2033
+    original: hard.mid (played slower)
+
+Prelude in G Minor, Op. 23 No. 5
+    MIDI by Joram Berger, Mutopia Project · CC BY-SA 4.0
+    https://www.mutopiaproject.org/cgibin/piece-info.cgi?id=2001
+    original: extreme.mid
+
+
+ERIK SATIE
+───────────────────────────────────────────────────────────────────────
+Gnossienne No. 1
+    MIDI by Knute Snortum, Mutopia Project · CC BY-SA 4.0
+    https://www.mutopiaproject.org/cgibin/piece-info.cgi?id=2035
+    original: medium.mid (accompaniment moved to the left hand)
+
+
+FRANZ SCHUBERT
+───────────────────────────────────────────────────────────────────────
+Impromptu in A-flat, Op. 90 No. 4
+    MIDI by Bernd Krueger, piano-midi.de · CC BY-SA 2.0 DE
+    https://commons.wikimedia.org/wiki/File:Schubert_Impromptus_D899_No_4.mid
+    original: extreme.mid
+
+Impromptu in E-flat, Op. 90 No. 2
+    MIDI by Bernd Krueger, piano-midi.de · CC BY-SA 2.0 DE
+    https://commons.wikimedia.org/wiki/File:Schubert_Impromptus_D899_No_2.mid
+    original: hard.mid
+
+Impromptu in G-flat, Op. 90 No. 3
+    MIDI by Ph. Raynaud, Mutopia Project · Public domain
+    https://www.mutopiaproject.org/cgibin/piece-info.cgi?id=1193
+    original: hard.mid
+
+
+ROBERT SCHUMANN
+───────────────────────────────────────────────────────────────────────
+Melody, Op. 68 No. 1
+    MIDI by Philippe Hézaine, Mutopia Project · CC BY-SA 2.5
+    https://www.mutopiaproject.org/cgibin/piece-info.cgi?id=647
+    original: easy.mid (played faster)
+
+Of Foreign Lands and Peoples, Op. 15 No. 1
+    MIDI by Ying-Chun Liu, Mutopia Project · Public domain
+    https://www.mutopiaproject.org/cgibin/piece-info.cgi?id=354
+    original: medium.mid (played slower)
+
+Soldiers' March, Op. 68 No. 2
+    MIDI by Philippe Hézaine, Mutopia Project · CC BY-SA 2.5
+    https://www.mutopiaproject.org/cgibin/piece-info.cgi?id=650
+    original: medium.mid
+
+The Happy Farmer, Op. 68 No. 10
+    MIDI by Bernd Krueger, piano-midi.de · CC BY-SA 3.0 DE
+    https://commons.wikimedia.org/wiki/File:Schumann_-_The_Happy_Farmer.mid
+    original: medium.mid
+
+The Wild Horseman, Op. 68 No. 8
+    MIDI by Philippe Hézaine, Mutopia Project · CC BY-SA 2.5
+    https://www.mutopiaproject.org/cgibin/piece-info.cgi?id=655
+    original: medium.mid
+
+Träumerei, Op. 15 No. 7
+    MIDI by Bernd Krueger, piano-midi.de · CC BY-SA 3.0 DE
+    https://commons.wikimedia.org/wiki/File:Schumann_-_Dreaming.mid
+    original: medium.mid
+
+
+JOHANN STRAUSS II
+───────────────────────────────────────────────────────────────────────
+The Blue Danube, Op. 314, theme
+    MIDI by Nikos Kouremenos, Mutopia Project · CC BY-SA 4.0
+    https://www.mutopiaproject.org/cgibin/piece-info.cgi?id=519
+    original: medium.mid
+
+
+PYOTR ILYICH TCHAIKOVSKY
+───────────────────────────────────────────────────────────────────────
+March of the Wooden Soldiers, Op. 39 No. 5
+    MIDI by Anonymous, Mutopia Project · Public domain
+    https://www.mutopiaproject.org/cgibin/piece-info.cgi?id=1806
+    original: medium.mid
+
+Morning Prayer, Op. 39 No. 1
+    MIDI by Rem Zolotykh, Mutopia Project · Public domain
+    https://www.mutopiaproject.org/cgibin/piece-info.cgi?id=2032
+    original: medium.mid
+
+Old French Song, Op. 39 No. 16
+    MIDI by David McNamara, Mutopia Project · Public domain
+    https://www.mutopiaproject.org/cgibin/piece-info.cgi?id=2080
+    original: easy.mid
+
+
+ALSO IN THIS FOLDER
+───────────────────────────────────────────────────────────────────────
+Gymnopédie No. 1, Erik Satie
+    MIDI (easy.mid) by Evin Robertson, Mutopia Project · Public domain
+    https://www.mutopiaproject.org/cgibin/piece-info.cgi?id=37
+
+Interstellar Main Theme (Hans Zimmer), Mia & Sebastian's Theme (Justin
+Hurwitz) and World Is Mine (ryo, supercell) have been part of KeyFall
+from the start. Their music is still under copyright, so the free
+licences here do not cover them.
+
+
+THE LICENCES
+───────────────────────────────────────────────────────────────────────
+Public domain      free for any use
+CC BY 3.0          https://creativecommons.org/licenses/by/3.0/
+CC BY-SA 2.0 DE    https://creativecommons.org/licenses/by-sa/2.0/de/
+CC BY-SA 2.5       https://creativecommons.org/licenses/by-sa/2.5/
+CC BY-SA 3.0       https://creativecommons.org/licenses/by-sa/3.0/
+CC BY-SA 3.0 DE    https://creativecommons.org/licenses/by-sa/3.0/de/
+CC BY-SA 4.0       https://creativecommons.org/licenses/by-sa/4.0/
+
+BY means: name the people who made it. SA means: share your own
+versions under the same licence.
+
+═══════════════════════════════════════════════════════════════════════

@@ -1,0 +1,5 @@
+title: Gnossienne No. 1
+author: Erik Satie
+credit: Knute Snortum, Mutopia Project
+source: https://www.mutopiaproject.org/cgibin/piece-info.cgi?id=2035
+licence: CC BY-SA 4.0

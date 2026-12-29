@@ -1,0 +1,6 @@
+title: Appassionata Sonata, 3rd Movement
+author: Ludwig van Beethoven
+work: Op. 57
+credit: Stelios Samelis, Mutopia Project
+source: https://www.mutopiaproject.org/cgibin/piece-info.cgi?id=937
+licence: Public domain

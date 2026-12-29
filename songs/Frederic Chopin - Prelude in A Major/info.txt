@@ -1,0 +1,6 @@
+title: Prelude in A Major
+author: Frédéric Chopin
+work: Op. 28 No. 7
+credit: Magnus Lewis-Smith, Mutopia Project
+source: https://www.mutopiaproject.org/cgibin/piece-info.cgi?id=470
+licence: Public domain

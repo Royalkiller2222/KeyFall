@@ -1,0 +1,6 @@
+title: Wedding Day at Troldhaugen
+author: Edvard Grieg
+work: Op. 65 No. 6
+credit: Bernd Krueger, piano-midi.de
+source: https://commons.wikimedia.org/wiki/File:Grieg_Lyric_Pieces_Wedding.mid
+licence: CC BY-SA 2.0 DE

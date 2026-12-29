@@ -1,0 +1,6 @@
+title: Twinkle, Twinkle, Little Star
+author: Wolfgang Amadeus Mozart
+work: K. 265, theme
+credit: Michael Bednarek, Wikimedia Commons
+source: https://commons.wikimedia.org/wiki/File:K265_(Ah_vous_dirai-je,_Maman).mid
+licence: Public domain

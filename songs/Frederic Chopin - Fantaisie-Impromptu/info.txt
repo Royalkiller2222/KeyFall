@@ -1,0 +1,6 @@
+title: Fantaisie-Impromptu
+author: Frédéric Chopin
+work: Op. 66
+credit: Bernd Krueger, piano-midi.de
+source: https://commons.wikimedia.org/wiki/File:Chopin_-_Fantaisie-Impromptu.mid
+licence: CC BY-SA 3.0 DE

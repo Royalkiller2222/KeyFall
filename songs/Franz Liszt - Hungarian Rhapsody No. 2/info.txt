@@ -1,0 +1,6 @@
+title: Hungarian Rhapsody No. 2
+author: Franz Liszt
+work: S. 244 No. 2
+credit: Bernd Krueger, piano-midi.de
+source: https://commons.wikimedia.org/wiki/File:Liszt_-_Hungarian_Rhapsody_No._2.mid
+licence: CC BY-SA 3.0 DE

@@ -1,0 +1,6 @@
+title: Minuet in G
+author: Christian Petzold
+work: BWV Anh. 114
+credit: Allen Garvin, Mutopia Project
+source: https://www.mutopiaproject.org/cgibin/piece-info.cgi?id=75
+licence: Public domain

@@ -1,0 +1,6 @@
+title: Pathétique Sonata, 2nd Movement
+author: Ludwig van Beethoven
+work: Op. 13
+credit: Bernd Krueger, piano-midi.de
+source: https://commons.wikimedia.org/wiki/File:Beethoven_-_Pathetique_2nd_Movement.mid
+licence: CC BY-SA 3.0 DE

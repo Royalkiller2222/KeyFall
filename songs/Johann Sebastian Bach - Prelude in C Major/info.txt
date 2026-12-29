@@ -1,0 +1,6 @@
+title: Prelude in C Major
+author: Johann Sebastian Bach
+work: BWV 846
+credit: Tobias Erbsland, Mutopia Project
+source: https://www.mutopiaproject.org/cgibin/piece-info.cgi?id=5
+licence: Public domain

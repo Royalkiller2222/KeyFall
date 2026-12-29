@@ -1,0 +1,6 @@
+title: Aeolian Harp Étude
+author: Frédéric Chopin
+work: Op. 25 No. 1
+credit: Roland Goretzki, Mutopia Project
+source: https://www.mutopiaproject.org/cgibin/piece-info.cgi?id=489
+licence: Public domain

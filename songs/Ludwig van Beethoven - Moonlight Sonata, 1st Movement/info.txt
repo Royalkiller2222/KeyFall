@@ -1,0 +1,6 @@
+title: Moonlight Sonata, 1st Movement
+author: Ludwig van Beethoven
+work: Op. 27 No. 2
+credit: Bernd Krueger, piano-midi.de
+source: https://commons.wikimedia.org/wiki/File:Beethoven_-_Moonlight_Sonata_1st_Movement.mid
+licence: CC BY-SA 3.0 DE

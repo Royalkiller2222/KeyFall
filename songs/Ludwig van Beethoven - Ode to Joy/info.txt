@@ -1,0 +1,6 @@
+title: Ode to Joy
+author: Ludwig van Beethoven
+work: Op. 125, theme
+credit: Peter Chubb, Mutopia Project
+source: https://www.mutopiaproject.org/cgibin/piece-info.cgi?id=528
+licence: Public domain

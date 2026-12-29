@@ -1,0 +1,6 @@
+title: Morning Prayer
+author: Pyotr Ilyich Tchaikovsky
+work: Op. 39 No. 1
+credit: Rem Zolotykh, Mutopia Project
+source: https://www.mutopiaproject.org/cgibin/piece-info.cgi?id=2032
+licence: Public domain

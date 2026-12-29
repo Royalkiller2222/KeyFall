@@ -1,0 +1,6 @@
+title: Pathétique Sonata, 3rd Movement
+author: Ludwig van Beethoven
+work: Op. 13
+credit: Chris Sawer, Mutopia Project
+source: https://www.mutopiaproject.org/cgibin/piece-info.cgi?id=296
+licence: Public domain

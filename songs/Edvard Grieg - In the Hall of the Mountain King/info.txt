@@ -1,0 +1,6 @@
+title: In the Hall of the Mountain King
+author: Edvard Grieg
+work: Op. 46 No. 4
+credit: Coyau, Mutopia Project
+source: https://www.mutopiaproject.org/cgibin/piece-info.cgi?id=1888
+licence: Public domain

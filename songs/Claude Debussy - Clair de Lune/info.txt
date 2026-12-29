@@ -1,0 +1,6 @@
+title: Clair de Lune
+author: Claude Debussy
+work: L. 75 No. 3
+credit: Bernd Krueger, piano-midi.de
+source: https://commons.wikimedia.org/wiki/File:Debussy_-_Clair_de_Lune.mid
+licence: CC BY-SA 3.0 DE

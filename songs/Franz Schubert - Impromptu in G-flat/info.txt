@@ -1,0 +1,6 @@
+title: Impromptu in G-flat
+author: Franz Schubert
+work: Op. 90 No. 3
+credit: Ph. Raynaud, Mutopia Project
+source: https://www.mutopiaproject.org/cgibin/piece-info.cgi?id=1193
+licence: Public domain

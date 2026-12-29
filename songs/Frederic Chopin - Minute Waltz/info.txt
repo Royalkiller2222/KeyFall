@@ -1,0 +1,6 @@
+title: Minute Waltz
+author: Frédéric Chopin
+work: Op. 64 No. 1
+credit: Magnus Lewis-Smith, Mutopia Project
+source: https://www.mutopiaproject.org/cgibin/piece-info.cgi?id=483
+licence: Public domain
