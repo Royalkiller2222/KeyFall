@@ -39,20 +39,19 @@ def organize_flat_midis() -> list:
         if not fname.lower().endswith((".mid", ".midi")):
             continue
 
-        # Strip extension to get song name
-        song_name = os.path.splitext(fname)[0]
+        # Strip extension to get song name (and spaces or dots before it: Windows can't have a
+        # folder whose name ends in one)
+        song_name = os.path.splitext(fname)[0].rstrip(" .") or "Song"
 
         # Create the folder structure
         song_folder = os.path.join(SONGS_DIR, song_name)
-        os.makedirs(song_folder, exist_ok=True)
-
-        for diff in DIFFICULTIES:
-            diff_folder = os.path.join(song_folder, diff)
-            os.makedirs(diff_folder, exist_ok=True)
-
-        # Move the midi into the medium folder
         dest = os.path.join(song_folder, "medium", fname)
         try:
+            os.makedirs(song_folder, exist_ok=True)
+            for diff in DIFFICULTIES:
+                os.makedirs(os.path.join(song_folder, diff), exist_ok=True)
+
+            # Move the midi into the medium folder
             shutil.move(fpath, dest)
             organized.append(song_name)
             print(f"[Organizer] Organized: {fname} → {song_name}/medium/")

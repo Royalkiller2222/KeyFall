@@ -230,7 +230,7 @@ class App:
                 "difficulty": song.difficulty, "rating": song.rating, "mode": e.mode,
                 "player": e.player, "speed": e.playback_speed,
                 "time": max(0.0, e.current_time - first), "duration": e._end_sec - first,
-                "scored": e.scored, "autoplay": e.used_autoplay}
+                "scored": e.scored, "autoplay": e.used_autoplay, "judged": e.stats.judged}
 
     def _toggle_fullscreen(self):
         self._fullscreen = not self._fullscreen
@@ -255,6 +255,7 @@ class App:
         self._speed, self._player = speed, player    # restarts keep them
         self.engine = GameplayEngine(song, mode, player)
         self.engine.on_auto_note = self._on_auto_note
+        self.engine.on_loop = self._cut_notes
         self.renderer = HighwayRenderer(self.screen, self._settings(), song.title)
         self.renderer.on_sound = self.audio.play_sfx
         self.audio.all_notes_off(120)   # cut song-preview / previous-run notes
@@ -343,6 +344,13 @@ class App:
         hand, pc = SONG_KEYS[key]
         if self.engine.mode != MODE_TESTING and self.engine.player not in (None, hand):
             hand = self.engine.player           # practising one hand: both rows play it
+        chord = self.engine.brought_in(hand, pc)
+        if chord:                               # two other letters have played its notes already:
+            for n in chord:                     # it only holds them
+                if not any(n.pitch in held for held in self._kb_down.values()):
+                    self.audio.note_on(n.pitch, max(56, n.velocity))
+            self._kb_down[key] = tuple(n.pitch for n in chord)
+            return
         results = self.engine.press_letter(hand, pc)
         hits = [r for r in results if r.quality != "MISS"]
         if hits:
@@ -446,10 +454,18 @@ class App:
         return True
 
     def _seek(self, t):
-        self.audio.all_notes_off(80)
-        self.renderer.release_all()
+        self._cut_notes()
         self.engine.seek(t)
         self._finale = False
+
+    def _cut_notes(self):
+        """The song jumps: what sounds and glows belongs to the place it left. The player's
+        pedal stays down."""
+        pedal = self.audio.sustain
+        self.audio.all_notes_off(80)
+        if pedal:
+            self.audio.set_sustain(True)
+        self.renderer.release_all()
 
     def _loop_key(self):
         """L: the loop starts here, L again: it ends here, L once more: no loop."""
@@ -475,7 +491,7 @@ class App:
         """The last note is played: fireworks, bigger for a better run."""
         self._finale = True
         e, st = self.engine, self.engine.stats
-        if e.used_autoplay:
+        if e.used_autoplay or not st.total_notes:    # (nothing to play for the hand chosen)
             return
         if st.full_combo:
             self.audio.play_sfx("fanfare")
@@ -650,6 +666,7 @@ class App:
             elif action == "toggle_mode":
                 self.audio.play_sfx("click")
                 self.engine.toggle_mode()
+                self._loop_from = None
                 self.current_mode = self.engine.mode
                 self.pause_menu.mode = self.engine.mode
                 self.pause_menu.info = self._run_info()

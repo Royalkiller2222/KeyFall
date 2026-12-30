@@ -18,7 +18,7 @@ os.environ.update(KEYFALL_SELFTEST="1", KEYFALL_NO_MIDI="1", SDL_VIDEODRIVER="du
                   SDL_AUDIODRIVER="dummy", PYGAME_HIDE_SUPPORT_PROMPT="1")
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
-from game import arranger, gameplay, midi_handler, song_library         # noqa: E402
+from game import arranger, gameplay, midi_handler, song_library, song_organizer   # noqa: E402
 from game.constants import (LEFT, MODE_EASY, MODE_HARD, MODE_TESTING, RIGHT)  # noqa: E402
 from game.dynamics import shape                                          # noqa: E402
 from game.gameplay import GameplayEngine, GameStats, HIT, LEAD_IN_SEC, XPSystem  # noqa: E402
@@ -155,6 +155,57 @@ class TestJudging(EngineCase):
         self.assertEqual(len(e.press_letter(RIGHT, 4)), 3)
         self.assertEqual(e.stats.hit_count, 4)
 
+    def test_the_third_letter_of_a_chord_is_no_miss(self):
+        for mode in (MODE_HARD, MODE_EASY):
+            triads = [(p, t, 0.4, RIGHT) for t in (0.0, 0.5) for p in (60, 64, 67)]
+            e = GameplayEngine(song(*triads), mode)
+            e.start()
+            for t in (0.0, 0.5):
+                self.run_to(e, t)
+                e.press_letter(RIGHT, 0)
+                self.assertEqual(len(e.press_letter(RIGHT, 4)), 2)       # brings in the third
+                self.assertEqual(e.press_letter(RIGHT, 7), [])
+                self.assertEqual(e.stats.hit_count, 3 if t == 0.0 else 6)    # not the next chord's
+            self.assertEqual((e.stats.misses, e.stats.combo), (0, 6))
+
+    def test_a_letter_left_out_plays_the_next_chord(self):
+        e = GameplayEngine(song(*[(p, t, 0.4, RIGHT) for t in (0.0, 1.0) for p in (60, 64, 67)]),
+                           MODE_HARD)
+        e.start()
+        self.run_to(e, 0.0)
+        e.press_letter(RIGHT, 0)
+        e.press_letter(RIGHT, 4)
+        self.run_to(e, 1.0)
+        self.assertEqual([r.note.pitch for r in e.press_letter(RIGHT, 7)], [67])
+
+    def test_playing_along_after_a_pause_is_no_miss(self):
+        for press in (lambda e, p: e.press(p), lambda e, p: e.press(p + 12, any_octave=True),
+                      lambda e, p: e.press_letter(RIGHT, p % 12)):
+            e = GameplayEngine(song(*[(60 + i % 2, i * 0.5, 0.2, RIGHT) for i in range(10)]), MODE_HARD)
+            e.start()
+            for i in range(5):
+                self.run_to(e, i * 0.5)
+                press(e, 60 + i % 2)
+            self.run_to(e, 2.2)
+            e.pause()
+            e.resume(run_up=1.6)                             # back to 0.6: 1.0, 1.5 and 2.0 again
+            for i in range(2, 10):
+                self.run_to(e, i * 0.5)
+                press(e, 60 + i % 2)
+            self.assertEqual((e.stats.hit_count, e.stats.misses, e.stats.combo), (10, 0, 10))
+            self.assertTrue(e.scored)
+
+    def test_a_wrong_key_after_a_pause_still_counts(self):
+        e = GameplayEngine(song((60, 0, 0.2, RIGHT), (62, 1.5, 0.2, RIGHT)), MODE_HARD)
+        e.start()
+        self.run_to(e, 0.0)
+        e.press(60)
+        self.run_to(e, 0.5)
+        e.pause()
+        e.resume(run_up=1.6)
+        self.run_to(e, 0.0)
+        self.assertEqual([r.quality for r in e.press(62)], ["MISS"])
+
     def test_combo_and_multiplier(self):
         e = GameplayEngine(song(*[(60 + i % 12, i * 0.5, 0.2, RIGHT) for i in range(90)]), MODE_HARD)
         e.start()
@@ -215,6 +266,72 @@ class TestModes(EngineCase):
         e.update(0.01)
         self.assertAlmostEqual(e.current_time, 3.0, delta=0.05)       # a second before the loop
         self.assertFalse(e.scored)
+
+    def test_a_loop_past_the_last_note_of_the_hand(self):
+        e = GameplayEngine(song((60, 0, 0.2, RIGHT), *[(40, float(i), 0.2, LEFT) for i in range(20)]),
+                           MODE_EASY, RIGHT)
+        played = []
+        e.on_auto_note = lambda n, i, mine: played.append(n.time_sec)
+        e.start()
+        self.run_to(e, 0.0)
+        e.press(60)
+        e.seek(15.0)
+        self.assertAlmostEqual(e.current_time, 15.0)
+        played.clear()
+        self.run_to(e, 16.5)
+        self.assertEqual(played, [15.0, 16.0])                        # not all since the start
+
+    def test_the_loop_says_when_it_jumps(self):
+        e = GameplayEngine(song(*[(60, float(i), 0.5, RIGHT) for i in range(10)]), MODE_TESTING)
+        jumps = []
+        e.on_loop = lambda: jumps.append(e.current_time)
+        e.start()
+        e.set_loop(2.0, 4.0)
+        for _ in range(1200):
+            Clock.now += 0.01
+            e.update(0.01)
+        self.assertEqual(len(jumps), 2)
+        self.assertAlmostEqual(jumps[0], 1.0, delta=0.05)
+
+    def test_perform_has_no_loop(self):
+        e = GameplayEngine(song(*[(60, float(i), 0.5, RIGHT) for i in range(10)]), MODE_TESTING)
+        e.start()
+        e.set_loop(2.0, 4.0)
+        e.set_mode(MODE_HARD)
+        self.assertIsNone(e.loop)
+        self.run_to(e, 15.0)
+        self.assertTrue(e.song_complete)
+
+    def test_a_song_learned_note_by_note_is_no_perform_score(self):
+        e = GameplayEngine(song((60, 0, 0.2, RIGHT), (62, 1, 0.2, RIGHT)), MODE_EASY)
+        e.start()
+        e.set_mode(MODE_HARD)
+        self.assertTrue(e.scored)                                     # nothing played yet
+        e.set_mode(MODE_EASY)
+        self.run_to(e, 0.0)
+        e.press(60)
+        e.set_mode(MODE_HARD)
+        self.assertFalse(e.scored)
+        self.assertFalse(e.used_autoplay)                             # it still earns XP
+
+    def test_watch_plays_the_chord_that_learn_was_waiting_for(self):
+        e = GameplayEngine(song((60, 0, 1, RIGHT), (64, 0, 1, RIGHT), (67, 1, 1, RIGHT)), MODE_EASY)
+        played = []
+        e.on_auto_note = lambda n, i, mine: played.append(n.pitch)
+        e.start()
+        self.run_to(e, 1.0)
+        self.assertTrue(e.is_waiting)
+        e.press(60)
+        e.set_mode(MODE_TESTING)
+        self.run_to(e, 1.5)
+        self.assertEqual(played, [64, 67])
+
+    def test_a_hand_with_nothing_to_play(self):
+        e = GameplayEngine(song((60, 0, 1, RIGHT), (62, 5, 1, RIGHT)), MODE_HARD, LEFT)
+        e.start()
+        self.assertEqual((e.stats.total_notes, e.last_note_sec), (0, 5))  # it isn't over yet
+        e.seek(3.0)
+        self.assertAlmostEqual(e.current_time, 3.0)
 
     def test_the_song_ends(self):
         e = GameplayEngine(song((60, 0, 60, RIGHT)), MODE_TESTING)    # a very long last note
@@ -511,6 +628,21 @@ class TestLibrary(unittest.TestCase):
     def test_empty_folder_offers_the_demo(self):
         (e,) = self.scan().values()
         self.assertEqual(len(e.difficulties), 4)
+
+
+class TestOrganizer(unittest.TestCase):
+    def test_loose_files_get_folders_windows_can_make(self):
+        keep = song_organizer.SONGS_DIR
+        with tempfile.TemporaryDirectory() as d:
+            song_organizer.SONGS_DIR = d
+            try:
+                for name in ("Plain.mid", "Space .mid", "Etc...mid"):
+                    open(os.path.join(d, name), "wb").close()
+                self.assertEqual(quiet(song_organizer.organize_flat_midis), ["Etc", "Plain", "Space"])
+                self.assertEqual(sorted(os.listdir(d)), ["Etc", "Plain", "Space"])
+                self.assertTrue(os.path.exists(os.path.join(d, "Space", "medium", "Space .mid")))
+            finally:
+                song_organizer.SONGS_DIR = keep
 
 
 class FakePorts:

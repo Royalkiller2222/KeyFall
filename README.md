@@ -120,7 +120,8 @@ The song plays by itself, so you can watch and listen. Nothing is scored.
 The song stops when a note or chord reaches the hit line and goes on once you've played every note of
 it. Wrong keys are ignored, nothing counts as a miss, and notes up to a second early are accepted.
 This is where a new player starts (another mode: Settings → GAME → DEFAULT MODE).
-Jumps, loops and speed changes make a run practice: it still earns XP, but no score.
+Jumps, loops and speed changes make a run practice: it still earns XP, but no score. So does
+switching to another mode once you've played a note.
 
 ### PERFORM 🩷
 The song keeps going. A note you don't play in time is a miss: it costs 50 points and breaks your

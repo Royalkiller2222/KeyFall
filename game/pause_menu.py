@@ -157,10 +157,11 @@ class PauseMenu:
         if self.OPTIONS[self.selected] == "MODE":
             nxt = self._next_mode()
             msg = f"ENTER switches to {ui.mode_name(nxt)}"
-            if nxt == MODE_TESTING and info.get("scored", True):
-                msg += " - this run will no longer be scored"
+            ends = info.get("scored", True) and (nxt == MODE_TESTING or info.get("judged"))
+            if ends:
+                msg += " - no longer scored"
             ui.draw_text(surf, ui.fit(msg, px, inner), px,
-                         NEON_ORANGE if nxt == MODE_TESTING else ui.TEXT_DIM, (cx, y),
+                         NEON_ORANGE if ends or nxt == MODE_TESTING else ui.TEXT_DIM, (cx, y),
                          anchor="midtop")
 
         ui.hints(surf, [(("↑", "↓"), "Select"), ("ENTER", "Confirm"), ("ESC", "Resume")],

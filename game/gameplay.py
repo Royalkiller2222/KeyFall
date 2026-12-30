@@ -8,6 +8,7 @@ frame and on every key press).
 """
 
 import bisect
+import math
 import time
 from dataclasses import dataclass, field
 from typing import Dict, List, Optional, Set
@@ -146,6 +147,7 @@ class GameplayEngine:
         self.song_complete = False
         self.used_autoplay = (mode == MODE_TESTING)   # autoplayed runs earn no XP/leaderboard
         self.used_tools = False                       # nor do runs with jumps, loops, new speeds
+                                                      # or parts played in another mode
 
         # Song clock: (wall - start - paused) * speed - offset, frozen while paused.
         self._start_wall_time: float = 0.0
@@ -156,6 +158,8 @@ class GameplayEngine:
         self._playback_speed: float = 1.0
         self.current_time: float = 0.0
         self.loop: Optional[tuple] = None       # (from, to) in song seconds
+        self._run_up_to = -math.inf             # where the song was paused: until there, notes
+                                                # that were played already come by once more
 
         notes = song.notes
         self._starts = [n.time_sec for n in notes]
@@ -173,14 +177,18 @@ class GameplayEngine:
                 self._by_class.setdefault((n.hand, n.pitch % 12), []).append(i)
         self._first_open: Dict[int, int] = {}    # id of a queue -> its first unplayed place
         self._waiting: Dict[int, int] = {}       # LEARN: pitch -> note index still to play
+        self._brought: Dict[tuple, List[int]] = {}    # (hand, pitch class) -> the notes that two
+                                                 # other letters just played, see brought_in()
         self.stats = GameStats(total_notes=sum(self._mine))
-        self.last_note_sec = max((n.time_sec for i, n in enumerate(notes) if self._mine[i]),
-                                 default=0.0)
         last_on = notes[-1].time_sec if notes else 0.0
+        self.last_note_sec = max((n.time_sec for i, n in enumerate(notes) if self._mine[i]),
+                                 default=last_on)
         self._end_sec = max(last_on + 0.6, min(song.duration_sec, last_on + 4.0))
 
         # Callback for a note the game plays: fn(note, index, mine)
         self.on_auto_note = None
+        # Callback for the jump from the end of a practice loop back to its start: fn()
+        self.on_loop = None
 
         self._lane_pitch_map: List[int] = sorted({n.pitch for n in notes})
 
@@ -254,6 +262,7 @@ class GameplayEngine:
                 floor = self.song.first_note_sec - LEAD_IN_SEC * self._playback_speed
                 now = self.song_time_at(time.perf_counter())
                 self._set_clock(max(min(now, floor), now - run_up * self._playback_speed))
+                self._run_up_to = now
 
     def _set_clock(self, song_t: float):
         """Make the song clock read song_t (now, or while it stands still)."""
@@ -265,7 +274,8 @@ class GameplayEngine:
     # ── Practice tools (LEARN and WATCH) ──────────────────────────
     def seek(self, t: float):
         """Jump to song time t. Notes from there on can be played again."""
-        t = max(self.song.first_note_sec - 1.0, min(self.last_note_sec, t))
+        last = self._starts[-1] if self._starts else 0.0      # (of both hands)
+        t = max(self.song.first_note_sec - 1.0, min(last, t))
         if self._waiting:
             self._waiting.clear()
             self.resume("wait")
@@ -278,6 +288,8 @@ class GameplayEngine:
             self.state[i] = PENDING
         self._play_cursor = self._miss_cursor = self._wait_cursor = k
         self._first_open.clear()
+        self._brought.clear()
+        self._run_up_to = -math.inf
         self.song_complete = False
         self.used_tools = True
 
@@ -300,7 +312,13 @@ class GameplayEngine:
         self.set_mode(modes[(idx + 1) % len(modes)])
 
     def set_mode(self, mode: str):
+        if mode != self.mode and self.stats.judged:
+            self.used_tools = True    # (a song learned note by note is no PERFORM score)
+        if mode == MODE_HARD:
+            self.loop = None          # PERFORM has no loops, and no key to end one
         if self._waiting and mode != MODE_EASY:
+            if mode == MODE_TESTING:  # the game plays the chord it was waiting for
+                self._play_cursor = min(self._waiting.values())
             self._waiting.clear()
             self.resume("wait")       # only the wait; a pause-menu pause stays in effect
         self.mode = mode
@@ -332,6 +350,8 @@ class GameplayEngine:
         if self.loop and self.current_time >= self.loop[1]:
             self.seek(self.loop[0])
             self._set_clock(self.loop[0] - 1.0 * self._playback_speed)   # a second to get ready
+            if self.on_loop:
+                self.on_loop()
         t = self.current_time
         notes, state, n = self.song.notes, self.state, len(self.song.notes)
 
@@ -400,11 +420,15 @@ class GameplayEngine:
                 i = next((j for p, j in self._waiting.items() if p % 12 == pitch % 12), None)
             return self._play_waiting([i]) if i is not None else []
         t = self.song_time_at(time.perf_counter() if t_event is None else t_event)
-        i = self._nearest(self._by_pitch.get(pitch), t)
-        if i is None and any_octave:
-            found = [self._nearest(self._by_class.get((h, pitch % 12)), t) for h in (RIGHT, LEFT)]
-            found = [j for j in found if j is not None]
-            i = min(found, key=lambda j: abs(self._starts[j] - t), default=None)
+        queues = [self._by_pitch.get(pitch)]
+        i = self._nearest(queues[0], t)
+        if any_octave:
+            queues = [self._by_class.get((h, pitch % 12)) for h in (RIGHT, LEFT)]
+            if i is None:
+                found = [j for j in (self._nearest(q, t) for q in queues) if j is not None]
+                i = min(found, key=lambda j: abs(self._starts[j] - t), default=None)
+        if self._replayed(queues, t, i):
+            return []
         if i is not None:
             return [self._hit(i, t)]
         return self._stray(self._by_pitch.get(pitch), pitch, t)
@@ -414,7 +438,7 @@ class GameplayEngine:
         """A computer key went down: it stands for a hand and a pitch class, in any octave. It
         plays every note of the chord with that name, and since many keyboards can't send more
         than two or three letters at once, two notes of a hand's chord bring in the rest."""
-        if not self._listening():
+        if not self._listening() or self.brought_in(hand, pitch_class, t_event):
             return []
         if self._waiting:
             got = [i for i in self._waiting.values()
@@ -423,6 +447,8 @@ class GameplayEngine:
         t = self.song_time_at(time.perf_counter() if t_event is None else t_event)
         queue = self._by_class.get((hand, pitch_class))
         i = self._nearest(queue, t)
+        if self._replayed([queue], t, i):
+            return []
         if i is None:
             pitch = 60 + pitch_class if hand == RIGHT else 48 + pitch_class
             if queue:                            # (feedback goes to the lane it was meant for)
@@ -431,6 +457,44 @@ class GameplayEngine:
         chord = [j for j in self._chord(i) if self.state[j] == PENDING
                  and self.song.notes[j].pitch % 12 == pitch_class]
         return [self._hit(j, t) for j in self._with_rest(chord or [i])]
+
+    def brought_in(self, hand: int, pitch_class: int,
+                   t_event: Optional[float] = None) -> List[MidiNote]:
+        """The notes a letter stands for, if two other letters of the chord have just played them.
+        Whoever presses the whole chord is right as well: this letter is no miss, and it isn't
+        the next chord's either. [] when it is a press like any other."""
+        got = self._brought.get((hand, pitch_class))
+        if not got or not self._listening():
+            return []
+        t = self.song_time_at(time.perf_counter() if t_event is None else t_event)
+        away = abs(self._starts[got[0]] - t)
+        i = self._nearest(self._by_class.get((hand, pitch_class)), t)
+        if away > self._early_sec() or (i is not None and abs(self._starts[i] - t) < away):
+            return []
+        del self._brought[(hand, pitch_class)]
+        return [self.song.notes[j] for j in got]
+
+    def _replayed(self, queues, t: float, i: Optional[int]) -> bool:
+        """In the run-up after a pause the last notes come by once more. Whether a press plays one
+        of those along: that is neither a miss nor the next note. i: the unplayed note it would
+        hit otherwise (None: none)."""
+        near = HIT_MISS_MS / 1000.0
+        if t > self._run_up_to + near:
+            return False
+        if i is not None:
+            near = min(near, abs(self._starts[i] - t))
+        for queue in queues:
+            for j in (queue or ())[bisect.bisect_left(queue or (), t - near,
+                                                      key=self._starts.__getitem__):]:
+                if self._starts[j] > t + near:
+                    break
+                if self.state[j] != PENDING:
+                    return True
+        return False
+
+    def _early_sec(self) -> float:
+        """How early a press may be: LEARN takes notes up to a second before they are due."""
+        return (HIT_MISS_MS * 5 if self.mode == MODE_EASY else HIT_MISS_MS) / 1000.0
 
     def _listening(self) -> bool:
         return (self.is_playing and self.mode != MODE_TESTING and "menu" not in self._pause_reasons)
@@ -447,7 +511,13 @@ class GameplayEngine:
         chord = self._chord(hits[0])
         done = [j for j in chord if self.state[j] == HIT or j in hits]
         if len(chord) >= 3 and len(done) >= 2:
-            return hits + [j for j in chord if self.state[j] == PENDING and j not in hits]
+            rest = [j for j in chord if self.state[j] == PENDING and j not in hits]
+            brought = {}
+            for j in rest:
+                note = self.song.notes[j]
+                brought.setdefault((note.hand, note.pitch % 12), []).append(j)
+            self._brought.update(brought)
+            return hits + rest
         return hits
 
     def _play_waiting(self, hits: List[int]) -> List[HitResult]:
@@ -464,8 +534,7 @@ class GameplayEngine:
         """The unplayed note of a queue closest to t, inside the hit window."""
         if not queue:
             return None
-        early = (HIT_MISS_MS * 5 if self.mode == MODE_EASY else HIT_MISS_MS) / 1000.0
-        late = HIT_MISS_MS / 1000.0
+        early, late = self._early_sec(), HIT_MISS_MS / 1000.0
         k = self._first_open.get(id(queue), 0)
         while k < len(queue) and self.state[queue[k]] != PENDING:
             k += 1
